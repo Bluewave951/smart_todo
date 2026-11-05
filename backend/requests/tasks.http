@@ -1,0 +1,141 @@
+### Smart Todo - /api/tasks CRUD
+### Use with VS Code "REST Client" extension (click "Send Request")
+### Run top to bottom: request 3 saves the new id for requests 4-9.
+
+@baseUrl = http://localhost:3000
+
+### 1) List all tasks, newest first -> 200 { success, data: [...], meta: { total } }
+GET {{baseUrl}}/api/tasks
+
+### 2) Filter + search -> 200
+GET {{baseUrl}}/api/tasks?isCompleted=false&search=report
+
+### 2b) Filter by priority and category -> 200
+GET {{baseUrl}}/api/tasks?priority=high&categoryId=1
+
+### 3) Create (title + optional description / priority / dueDate / categoryId) -> 201 + Location header
+###    title/description are trimmed; isCompleted=false, createdAt=updatedAt come from DB defaults
+###    categoryId must exist (see requests/categories.http); omit priority -> "medium"
+# @name createTask
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "  ทดสอบสร้างงานใหม่  ",
+  "description": "  รายละเอียดของงาน  ",
+  "priority": "high",
+  "dueDate": "2026-12-31",
+  "categoryId": 1
+}
+
+### 4) Get the created task -> 200
+GET {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+
+### 5) Full update (title AND isCompleted required) -> 200, updatedAt changes
+PUT {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+Content-Type: application/json
+
+{
+  "title": "ทดสอบแก้ไขงาน",
+  "description": "แก้รายละเอียดแล้ว",
+  "isCompleted": true
+}
+
+### 5a) PUT keeping priority / dueDate / categoryId (send them every time) -> 200
+PUT {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+Content-Type: application/json
+
+{
+  "title": "ทดสอบแก้ไขงาน",
+  "isCompleted": false,
+  "priority": "low",
+  "dueDate": "2027-01-15",
+  "categoryId": 1
+}
+
+### 5b) PUT without optional fields -> 200, description/dueDate/categoryId become null, priority "medium" (full replace)
+PUT {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+Content-Type: application/json
+
+{
+  "title": "ทดสอบแก้ไขงาน",
+  "isCompleted": true
+}
+
+### 6) PUT missing isCompleted -> 400 VALIDATION_ERROR
+PUT {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+Content-Type: application/json
+
+{
+  "title": "Only title"
+}
+
+### 7) Delete -> 204 No Content
+DELETE {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+
+### 8) Get after delete -> 404 TASK_NOT_FOUND
+GET {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+
+### 9) Delete again -> 404 TASK_NOT_FOUND
+DELETE {{baseUrl}}/api/tasks/{{createTask.response.body.data.id}}
+
+### ---------------- Error cases ----------------
+
+### 10) Invalid body: blank title + fields other than title -> 400 (all listed)
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "   ",
+  "isCompleted": true,
+  "id": 10
+}
+
+### 10b) Title longer than 200 characters -> 400
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+
+### 10c) Invalid priority / dueDate / categoryId -> 400 (all listed)
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "ok",
+  "priority": "urgent",
+  "dueDate": "2026-02-30",
+  "categoryId": "1"
+}
+
+### 10d) categoryId that does not exist -> 400 "categoryId does not exist"
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "ok",
+  "categoryId": 999999
+}
+
+### 11) Malformed JSON -> 400 INVALID_JSON
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{bad json
+
+### 12) Wrong Content-Type -> 415 UNSUPPORTED_MEDIA_TYPE
+POST {{baseUrl}}/api/tasks
+Content-Type: text/plain
+
+title=hello
+
+### 13) Invalid id -> 400
+GET {{baseUrl}}/api/tasks/abc
+
+### 14) Unsupported method -> 405 + Allow: GET, PUT, DELETE
+PATCH {{baseUrl}}/api/tasks/1
+Content-Type: application/json
+
+{ "isCompleted": true }

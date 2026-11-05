@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Todo — REST API Design</title>
+<style>
+:root {
+  --paper: #f8f7f3;
+  --surface: #ffffff;
+  --ink: #18212b;
+  --muted: #566372;
+  --line: #dcdcd4;
+  --accent: #0b7a6f;
+  --panel: #0f1720;
+  --panel-2: #18232e;
+  --panel-line: #2d3a47;
+  --panel-ink: #e8eef3;
+  --panel-muted: #a3b1bf;
+  --teal: #2dd4bf;
+  --green: #4ade80;
+  --red: #fb8282;
+  --amber: #fbbf24;
+  --sans: "Noto Sans Thai", "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+  --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Noto Sans Thai", "Leelawadee UI", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.75 var(--sans); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.hero { background: var(--panel); color: var(--panel-ink); padding: 56px 32px 48px; }
+.hero-inner { max-width: 1240px; margin: 0 auto; }
+.hero .eyebrow { margin: 0 0 8px; font: 600 13px var(--mono); letter-spacing: .08em; color: var(--teal); }
+.hero h1 { margin: 0 0 24px; font-size: clamp(30px, 5vw, 50px); line-height: 1.2; }
+.hero dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 32px; margin: 0; }
+.hero dt { font-size: 13px; color: var(--panel-muted); }
+.hero dd { margin: 0; font-size: 15px; }
+.hero a { color: var(--teal); }
+.hero code { background: var(--panel-2); color: var(--panel-ink); }
+
+.layout { max-width: 1240px; margin: 0 auto; padding: 0 32px 72px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 8px 28px 0; font-size: 14px; line-height: 1.45; }
+.toc summary { font-weight: 700; margin-bottom: 8px; cursor: pointer; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc a { display: block; padding: 5px 10px; color: var(--muted); text-decoration: none; border-left: 2px solid var(--line); }
+.toc a:hover { color: var(--ink); }
+.toc a.current { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+.toc .lv3 a { padding-left: 22px; font-size: 13px; }
+.toc code { background: none; padding: 0; font-size: 12px; color: inherit; }
+
+main { min-width: 0; padding-top: 12px; }
+main h2 { margin: 48px 0 16px; padding-top: 8px; font-size: 28px; line-height: 1.3; }
+main h3 { margin: 36px 0 12px; font-size: 20px; line-height: 1.4; }
+main hr { border: 0; border-top: 1px solid var(--line); margin: 44px 0 0; }
+blockquote { margin: 16px 0; padding: 10px 16px; background: #eef5f2; border-left: 3px solid var(--accent); }
+blockquote p { margin: 0; }
+code { font: .88em var(--mono); background: #ecebe5; padding: .12em .36em; border-radius: 4px; overflow-wrap: anywhere; }
+
+.table-wrap { overflow-x: auto; margin: 16px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.55; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #f0efe9; font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+th[align="center"], td[align="center"] { text-align: center; }
+
+.m, .st { display: inline-block; padding: 1px 8px; border-radius: 4px; font: 600 12.5px/1.6 var(--mono); white-space: nowrap; }
+.m-GET { background: #dbeafe; color: #123f85; }
+.m-POST { background: #d6f3df; color: #0d5a2b; }
+.m-PUT { background: #fdeccb; color: #7a4a05; }
+.m-DELETE { background: #fbdcdc; color: #8c1d1d; }
+.st-2 { background: #d6f3df; color: #0d5a2b; }
+.st-4 { background: #fdeccb; color: #7a4a05; }
+.st-5 { background: #fbdcdc; color: #8c1d1d; }
+
+.code { position: relative; margin: 16px 0; background: var(--panel); border-radius: 8px; }
+.code .lang { position: absolute; top: 8px; right: 12px; font: 11px var(--mono); color: var(--panel-muted); }
+.code pre { margin: 0; padding: 18px 20px; overflow-x: auto; color: var(--panel-ink); font: 13.5px/1.6 var(--mono); }
+.code code { background: none; padding: 0; font: inherit; overflow-wrap: normal; }
+.hljs-keyword, .hljs-built_in, .hljs-type { color: #7dd3fc; }
+.hljs-string, .hljs-section { color: #86efac; }
+.hljs-number, .hljs-literal { color: #fcd34d; }
+.hljs-comment { color: #93a3b3; }
+.hljs-attr, .hljs-attribute, .hljs-title { color: #5eead4; }
+
+/* ---------- Motion scenes ---------- */
+.scene { margin: 32px 0; background: var(--panel); color: var(--panel-ink); border-radius: 10px; overflow: hidden; }
+.scene > header { padding: 20px 24px 0; }
+.scene-tag { margin: 0; font: 600 12px var(--mono); letter-spacing: .08em; color: var(--teal); }
+.scene h4 { margin: 2px 0 0; font-size: 19px; line-height: 1.4; }
+.stage { padding: 18px 24px 8px; container-type: inline-size; }
+.caption { min-height: 3.4em; margin: 14px 0 0; padding-left: 12px; border-left: 3px solid var(--teal); font-size: 15px; line-height: 1.6; }
+.scene code { background: var(--panel-2); color: var(--panel-ink); }
+.scene .st-2 { background: #173d29; color: #86efac; }
+.scene .st-4 { background: #49350c; color: #fcd34d; }
+.controls { display: flex; align-items: center; gap: 12px; padding: 10px 24px 16px; }
+.ctl-toggle, .tab { font: 600 13px var(--sans); color: var(--panel-ink); background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 6px; cursor: pointer; }
+.ctl-toggle { flex: none; min-width: 78px; min-height: 34px; padding: 4px 10px; }
+.ctl-toggle:hover, .tab:hover { border-color: var(--teal); }
+.ctl-range { flex: 1; min-width: 0; accent-color: var(--teal); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 0; }
+.tab { min-height: 34px; padding: 4px 12px; font-family: var(--mono); font-size: 12.5px; }
+.tab[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #06231f; }
+.req { display: block; padding: 8px 12px; margin-bottom: 16px; background: var(--panel-2) !important; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
+
+.pipe { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.track { position: absolute; background: var(--panel-line); }
+.node { position: relative; padding: 32px 6px 10px; text-align: center; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; transition: border-color .2s, opacity .2s; }
+.node b { display: block; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.node small { display: block; margin-top: 3px; color: var(--panel-muted); font: 11px/1.35 var(--mono); overflow-wrap: anywhere; }
+.node.on { border-color: var(--teal); }
+.node.err { border-color: var(--red); }
+.node.skip { opacity: .38; }
+.packet { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 5px rgba(45, 212, 191, .25); z-index: 2; }
+.packet.is-ok { background: var(--green); box-shadow: 0 0 0 5px rgba(74, 222, 128, .25); }
+.packet.is-err { background: var(--red); box-shadow: 0 0 0 5px rgba(251, 130, 130, .25); }
+.result { margin-top: 12px; padding: 10px 12px; min-height: 96px; background: #0a1016; border: 1px solid var(--panel-line); border-radius: 6px; }
+.result pre { margin: 6px 0 0; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--panel-ink); }
+@container (max-width: 680px) {
+  .pipe { grid-template-columns: 1fr; gap: 6px; }
+  .node { padding: 7px 10px 7px 38px; text-align: left; }
+  .node small { display: inline; margin-left: 8px; }
+  .node b { display: inline; }
+}
+
+.map-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(20px, 9cqw, 90px); }
+.map-col h5 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--panel-muted); }
+.map-row { height: 32px; margin-bottom: 4px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel-2); border: 1px solid transparent; border-radius: 5px; font: 12.5px var(--mono); white-space: nowrap; overflow: hidden; }
+.map-row span { overflow: hidden; text-overflow: ellipsis; }
+.map-row span + span { color: var(--panel-muted); }
+.map-left .map-row.active { border-color: var(--teal); }
+.map-left .map-row.done { opacity: .55; }
+.map-right .map-row { border-color: var(--panel-line); }
+.map-chip { position: absolute; left: 0; top: 0; height: 32px; padding: 0 10px; display: flex; align-items: center; background: var(--teal); color: #06231f; border-radius: 5px; font: 600 12.5px var(--mono); white-space: nowrap; pointer-events: none; z-index: 2; }
+@container (max-width: 520px) {
+  .map-row span + span { display: none; }
+}
+
+.val-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
+.val-box { padding: 12px; background: var(--panel-2); border-radius: 6px; font: 13px/1.5 var(--mono); }
+.val-box h5 { margin: 0 0 8px; font: 600 13px var(--sans); color: var(--panel-muted); }
+.val-line { padding: 3px 8px; border-radius: 4px; border-left: 3px solid transparent; white-space: pre-wrap; }
+.val-line.active { background: rgba(45, 212, 191, .16); border-left-color: var(--teal); }
+.val-line.bad { background: rgba(251, 130, 130, .14); border-left-color: var(--red); }
+.val-item { padding: 6px 8px; margin-bottom: 6px; background: #0a1016; border-left: 3px solid var(--red); border-radius: 4px; overflow-wrap: anywhere; }
+.val-item b { color: var(--red); font-weight: 600; }
+.val-result, .cat-result { margin-top: 12px; }
+@container (max-width: 560px) { .val-grid { grid-template-columns: 1fr; } }
+
+.put-table { table-layout: fixed; font: 12.5px/1.45 var(--mono); }
+.put-table th, .put-table td { padding: 7px 8px; border-bottom: 1px solid var(--panel-line); overflow-wrap: anywhere; }
+.put-table th { background: var(--panel-2); font-family: var(--sans); white-space: normal; }
+.put-row.active td { background: rgba(45, 212, 191, .12); }
+.put-unsent { color: var(--panel-muted); }
+.put-after { display: block; }
+.put-reset { color: var(--amber); font-weight: 600; }
+.put-sent { color: #86efac; }
+@container (max-width: 560px) { .put-before { display: none; } }
+
+.cat-card { width: min(300px, 100%); margin: 0 auto; padding: 10px 14px; text-align: center; background: var(--panel-2); border: 1px solid var(--teal); border-radius: 8px; }
+.cat-card b { display: block; }
+.cat-card span { font: 12.5px var(--mono); color: var(--panel-muted); }
+.cat-card.deleted { border-color: var(--red); border-style: dashed; }
+.cat-card.deleted b { text-decoration: line-through; }
+.cat-bus { position: relative; height: 34px; margin: 0 16.66%; border-bottom: 2px solid var(--teal); }
+.cat-bus::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--teal); }
+.task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.task-card { position: relative; padding: 10px; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; font-size: 13.5px; }
+.task-card::before { content: ""; position: absolute; left: 50%; top: -11px; height: 10px; border-left: 2px solid var(--teal); opacity: var(--stub, 1); }
+.task-card b { display: block; }
+.task-chip { position: relative; display: block; height: 24px; margin-top: 6px; font: 12.5px/24px var(--mono); }
+.task-chip span { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.task-chip .new { color: var(--amber); }
+@container (max-width: 520px) {
+  .task-card { padding: 8px 6px; font-size: 12px; }
+  .task-chip { height: 40px; font-size: 12px; line-height: 20px; }
+  .task-chip span { white-space: normal; width: 100%; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 960px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px 56px; }
+  .toc { position: static; max-height: none; padding: 16px 0 0; }
+  .hero { padding: 40px 16px 32px; }
+  .stage { padding: 14px 14px 8px; }
+  .scene > header, .tabs, .controls { padding-left: 14px; padding-right: 14px; }
+}
+footer { padding: 20px 32px 36px; text-align: center; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="hero"><div class="hero-inner">
+<p class="eyebrow">API DESIGN</p>
+<h1>Smart Todo — REST API Design</h1>
+<dl><div><dt>สถานะ</dt><dd>Implemented — เอกสารนี้ตรงกับโค้ดใน <code>src/</code> (อัปเดต 2026-11-04)</dd></div><div><dt>Stack</dt><dd>Node.js 24 + Express 5 (TypeScript) + Microsoft SQL Server (<code>mssql</code>)</dd></div><div><dt>Base URL</dt><dd><code>/api/tasks</code>, <code>/api/categories</code></dd></div></dl>
+</div></header>
+<div class="layout">
+<nav class="toc" aria-label="สารบัญ"><details open><summary>สารบัญ</summary><ul><li class="lv2"><a href="#sec-1">1. ภาพรวม Endpoint</a></li><li class="lv2"><a href="#sec-2">2. Data Model</a></li><li class="lv3"><a href="#sec-2-1">2.1 ตาราง SQL Server: <code>dbo.tasks</code></a></li><li class="lv3"><a href="#sec-2-2">2.2 Task Object (รูปแบบใน JSON — camelCase)</a></li><li class="lv2"><a href="#sec-3">3. มาตรฐานร่วมทุก Endpoint</a></li><li class="lv3"><a href="#sec-3-1">3.1 Headers</a></li><li class="lv3"><a href="#sec-3-2">3.2 รูปแบบ Response สำเร็จ</a></li><li class="lv3"><a href="#sec-3-3">3.3 รูปแบบ Response ผิดพลาด</a></li><li class="lv3"><a href="#sec-3-4">3.4 Error Codes</a></li><li class="lv3"><a href="#sec-3-5">3.5 Validation Rules กลาง</a></li><li class="lv2"><a href="#sec-4">4. รายละเอียดแต่ละ Endpoint</a></li><li class="lv3"><a href="#sec-4-1">4.1 <code>GET /api/tasks</code> — ดึงรายการ task</a></li><li class="lv3"><a href="#sec-4-2">4.2 <code>GET /api/tasks/:id</code> — ดึง task เดียว</a></li><li class="lv3"><a href="#sec-4-3">4.3 <code>POST /api/tasks</code> — สร้าง task ใหม่</a></li><li class="lv3"><a href="#sec-4-4">4.4 <code>PUT /api/tasks/:id</code> — แก้ไข task (Full Update)</a></li><li class="lv3"><a href="#sec-4-5">4.5 <code>DELETE /api/tasks/:id</code> — ลบ task</a></li><li class="lv3"><a href="#sec-4-6">4.6 <code>/api/categories</code> — จัดการหมวดหมู่</a></li><li class="lv2"><a href="#sec-5">5. สรุป Status Code ต่อ Endpoint</a></li><li class="lv2"><a href="#sec-6">6. โครงสร้างโปรเจกต์ (ตามที่ implement จริง)</a></li></ul></details></nav>
+<main>
+<h2 id="sec-1">1. ภาพรวม Endpoint</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>หน้าที่</th>
+<th>Success Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="m m-GET">GET</span></td>
+<td><code>/api/tasks</code></td>
+<td>ดึงรายการ task ทั้งหมด (กรองได้)</td>
+<td><span class="st st-2">200 OK</span></td>
+</tr>
+<tr>
+<td><span class="m m-GET">GET</span></td>
+<td><code>/api/tasks/:id</code></td>
+<td>ดึง task ตาม id</td>
+<td><span class="st st-2">200 OK</span></td>
+</tr>
+<tr>
+<td><span class="m m-POST">POST</span></td>
+<td><code>/api/tasks</code></td>
+<td>สร้าง task ใหม่ (<code>title</code> + ฟิลด์ optional)</td>
+<td><span class="st st-2">201 Created</span></td>
+</tr>
+<tr>
+<td><span class="m m-PUT">PUT</span></td>
+<td><code>/api/tasks/:id</code></td>
+<td>แก้ไข task ทั้งก้อน (full replace)</td>
+<td><span class="st st-2">200 OK</span></td>
+</tr>
+<tr>
+<td><span class="m m-DELETE">DELETE</span></td>
+<td><code>/api/tasks/:id</code></td>
+<td>ลบ task</td>
+<td><span class="st st-2">204 No Content</span></td>
+</tr>
+<tr>
+<td><span class="m m-GET">GET</span></td>
+<td><code>/api/categories</code></td>
+<td>ดึงหมวดทั้งหมด (เรียงตามชื่อ)</td>
+<td><span class="st st-2">200 OK</span></td>
+</tr>
+<tr>
+<td><span class="m m-GET">GET</span></td>
+<td><code>/api/categories/:id</code></td>
+<td>ดึงหมวดตาม id</td>
+<td><span class="st st-2">200 OK</span></td>
+</tr>
+<tr>
+<td><span class="m m-POST">POST</span></td>
+<td><code>/api/categories</code></td>
+<td>สร้างหมวด (<code>name</code> + <code>color</code>)</td>
+<td><span class="st st-2">201 Created</span></td>
+</tr>
+<tr>
+<td><span class="m m-PUT">PUT</span></td>
+<td><code>/api/categories/:id</code></td>
+<td>แก้ไขหมวดทั้งก้อน (full replace)</td>
+<td><span class="st st-2">200 OK</span></td>
+</tr>
+<tr>
+<td><span class="m m-DELETE">DELETE</span></td>
+<td><code>/api/categories/:id</code></td>
+<td>ลบหมวด — task ในหมวดยังอยู่ (<code>categoryId</code> → <code>null</code>)</td>
+<td><span class="st st-2">204 No Content</span></td>
+</tr>
+</tbody></table></div>
+<p>นอกเหนือจาก API: <code>GET /health</code> → <code>200 { &quot;status&quot;: &quot;ok&quot; }</code> (liveness probe) และ <code>GET /testdb</code> → <code>200 { &quot;status&quot;: &quot;ok&quot;, &quot;database&quot;: &quot;connected&quot; }</code> / <code>503</code> (ตรวจการเชื่อมต่อฐานข้อมูล) — ทั้งสองไม่อยู่ใต้ <code>/api</code></p>
+<figure class="scene" data-scene="journey" aria-label="แอนิเมชันแสดง request เดินทางผ่าน express.json, Route, Controller, Service, Repository และ SQL Server แล้วหยุดที่ชั้นซึ่งเกิด error" style="margin-inline:0">
+<header><p class="scene-tag">MOTION 1</p><h4>เส้นทางของ request แต่ละแบบ</h4></header>
+<div class="tabs" role="group" aria-label="เลือกสถานการณ์"><button type="button" class="tab" data-id="create" aria-pressed="true">201 สร้างสำเร็จ</button><button type="button" class="tab" data-id="json" aria-pressed="false">400 JSON ผิด</button><button type="button" class="tab" data-id="media" aria-pressed="false">415 Content-Type</button><button type="button" class="tab" data-id="validation" aria-pressed="false">400 Validation</button><button type="button" class="tab" data-id="missing" aria-pressed="false">404 ไม่พบ</button><button type="button" class="tab" data-id="conflict" aria-pressed="false">409 ชื่อซ้ำ</button></div><div class="stage"><code class="req"></code>
+<div class="pipe"><div class="track"></div><div class="node"><b>Client</b><small>Frontend</small></div><div class="node"><b>express.json</b><small>body ≤ 100kb</small></div><div class="node"><b>Route</b><small>requireJson</small></div><div class="node"><b>Controller</b><small>validator</small></div><div class="node"><b>Service</b><small>business logic</small></div><div class="node"><b>Repository</b><small>parameterized SQL</small></div><div class="node"><b>SQL Server</b><small>dbo.tasks</small></div><div class="packet"></div></div>
+<div class="result"><span class="st"></span><pre></pre></div><p class="caption"></p></div>
+<div class="controls">
+  <button type="button" class="ctl-toggle"></button>
+  <input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน">
+</div>
+</figure><hr>
+<h2 id="sec-2">2. Data Model</h2>
+<h3 id="sec-2-1">2.1 ตาราง SQL Server: <code>dbo.tasks</code></h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Constraint</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td><code>INT IDENTITY(1,1)</code></td>
+<td><code>PRIMARY KEY</code></td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td><code>NVARCHAR(200)</code></td>
+<td><code>NOT NULL</code>, CHECK ห้ามเป็นค่าว่าง</td>
+</tr>
+<tr>
+<td><code>is_completed</code></td>
+<td><code>BIT</code></td>
+<td><code>NOT NULL DEFAULT 0</code></td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>NVARCHAR(1000)</code></td>
+<td><code>NULL</code></td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td><code>VARCHAR(10)</code></td>
+<td><code>NOT NULL DEFAULT &#39;medium&#39;</code>, CHECK <code>high</code>/<code>medium</code>/<code>low</code></td>
+</tr>
+<tr>
+<td><code>due_date</code></td>
+<td><code>DATE</code></td>
+<td><code>NULL</code></td>
+</tr>
+<tr>
+<td><code>category_id</code></td>
+<td><code>INT</code></td>
+<td><code>NULL</code>, FK → <code>dbo.categories(id)</code> <code>ON DELETE SET NULL</code></td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>DATETIME2(3)</code></td>
+<td><code>NOT NULL DEFAULT SYSUTCDATETIME()</code></td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>DATETIME2(3)</code></td>
+<td><code>NOT NULL DEFAULT SYSUTCDATETIME()</code>, API ตั้งใหม่ทุกครั้งที่ UPDATE</td>
+</tr>
+</tbody></table></div>
+<p>ตาราง <code>dbo.categories</code>: <code>id</code> (PK), <code>name NVARCHAR(100)</code> (UNIQUE, ห้ามว่าง), <code>color CHAR(7) NULL</code> (<code>#RRGGBB</code>), <code>created_at</code>, <code>updated_at</code></p>
+<blockquote>
+<p>ใช้ <code>NVARCHAR</code> เพื่อรองรับภาษาไทย และเก็บเวลาเป็น UTC เสมอ — รายละเอียดใน </p>
+</blockquote>
+<h3 id="sec-2-2">2.2 Task Object (รูปแบบใน JSON — camelCase)</h3>
+<div class="code"><span class="lang">ts</span><pre tabindex="0"><code><span class="hljs-keyword">interface</span> <span class="hljs-title class_">Task</span> {
+  <span class="hljs-attr">id</span>: <span class="hljs-built_in">number</span>;
+  <span class="hljs-attr">title</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">description</span>: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;
+  <span class="hljs-attr">isCompleted</span>: <span class="hljs-built_in">boolean</span>;
+  <span class="hljs-attr">priority</span>: <span class="hljs-string">&#x27;high&#x27;</span> | <span class="hljs-string">&#x27;medium&#x27;</span> | <span class="hljs-string">&#x27;low&#x27;</span>;
+  <span class="hljs-attr">dueDate</span>: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;    <span class="hljs-comment">// &quot;YYYY-MM-DD&quot; (วันที่อย่างเดียว ไม่มีเวลา)</span>
+  <span class="hljs-attr">categoryId</span>: <span class="hljs-built_in">number</span> | <span class="hljs-literal">null</span>; <span class="hljs-comment">// id ของ category หรือ null</span>
+  <span class="hljs-attr">createdAt</span>: <span class="hljs-built_in">string</span>; <span class="hljs-comment">// ISO 8601 UTC เช่น &quot;2026-11-03T08:30:00.000Z&quot;</span>
+  <span class="hljs-attr">updatedAt</span>: <span class="hljs-built_in">string</span>; <span class="hljs-comment">// ISO 8601 UTC — เท่ากับ createdAt จนกว่าจะถูก PUT</span>
+}
+
+<span class="hljs-keyword">interface</span> <span class="hljs-title class_">Category</span> {
+  <span class="hljs-attr">id</span>: <span class="hljs-built_in">number</span>;
+  <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">color</span>: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>; <span class="hljs-comment">// &quot;#RRGGBB&quot; ตัวพิมพ์ใหญ่</span>
+  <span class="hljs-attr">createdAt</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">updatedAt</span>: <span class="hljs-built_in">string</span>;
+}</code></pre></div>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>SQL Server</th>
+<th>JSON</th>
+<th>การแปลง</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td><code>id</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td><code>title</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>description</code></td>
+<td><code>NULL</code> → <code>null</code></td>
+</tr>
+<tr>
+<td><code>is_completed</code></td>
+<td><code>isCompleted</code></td>
+<td><code>BIT</code> → <code>boolean</code></td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td><code>priority</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>due_date</code></td>
+<td><code>dueDate</code></td>
+<td><code>DATE</code> → <code>&quot;YYYY-MM-DD&quot;</code></td>
+</tr>
+<tr>
+<td><code>category_id</code></td>
+<td><code>categoryId</code></td>
+<td><code>NULL</code> → <code>null</code></td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>createdAt</code></td>
+<td><code>DATETIME2</code> → ISO string (UTC)</td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>updatedAt</code></td>
+<td><code>DATETIME2</code> → ISO string (UTC)</td>
+</tr>
+</tbody></table></div>
+<p>การแปลงทำที่เดียวใน repository (<code>mapRowToTask</code>, <code>mapRowToCategory</code>) — ชื่อ snake_case ไม่หลุดออกไปนอก repository</p>
+<figure class="scene" data-scene="mapping" aria-label="แอนิเมชันแสดงฟิลด์ snake_case ของแถวในฐานข้อมูลถูกแปลงเป็น camelCase ใน JSON ทีละฟิลด์" style="margin-inline:0">
+<header><p class="scene-tag">MOTION 2</p><h4>mapRowToTask: แปลงแถว SQL เป็น JSON</h4></header>
+<div class="stage"><div class="map-stage">
+<div class="map-col map-left"><h5>dbo.tasks (SQL Server)</h5><div class="map-row" data-chip="id" data-note="id: ชื่อและค่าเหมือนเดิม"><span>id</span><span>3</span></div><div class="map-row" data-chip="title" data-note="title: ชื่อเหมือนเดิม"><span>title</span><span>Write weekly report</span></div><div class="map-row" data-chip="description" data-note="description: NULL → null"><span>description</span><span>NULL</span></div><div class="map-row" data-chip="is_completed" data-note="is_completed: BIT → boolean"><span>is_completed</span><span>0</span></div><div class="map-row" data-chip="priority" data-note="priority: ชื่อเหมือนเดิม"><span>priority</span><span>high</span></div><div class="map-row" data-chip="due_date" data-note="due_date: DATE → &quot;YYYY-MM-DD&quot;"><span>due_date</span><span>2026-11-07</span></div><div class="map-row" data-chip="category_id" data-note="category_id: NULL → null"><span>category_id</span><span>NULL</span></div><div class="map-row" data-chip="created_at" data-note="created_at: DATETIME2 → ISO string (UTC)"><span>created_at</span><span>2026-11-03 09:00:00.000</span></div><div class="map-row" data-chip="updated_at" data-note="updated_at: DATETIME2 → ISO string (UTC)"><span>updated_at</span><span>2026-11-03 09:00:00.000</span></div></div>
+<div class="map-col map-right"><h5>Task (JSON)</h5><div class="map-row" data-chip="id"><span>id</span><span>3</span></div><div class="map-row" data-chip="title"><span>title</span><span>&quot;Write weekly report&quot;</span></div><div class="map-row" data-chip="description"><span>description</span><span>null</span></div><div class="map-row" data-chip="isCompleted"><span>isCompleted</span><span>false</span></div><div class="map-row" data-chip="priority"><span>priority</span><span>&quot;high&quot;</span></div><div class="map-row" data-chip="dueDate"><span>dueDate</span><span>&quot;2026-11-07&quot;</span></div><div class="map-row" data-chip="categoryId"><span>categoryId</span><span>null</span></div><div class="map-row" data-chip="createdAt"><span>createdAt</span><span>&quot;2026-11-03T09:00:00.000Z&quot;</span></div><div class="map-row" data-chip="updatedAt"><span>updatedAt</span><span>&quot;2026-11-03T09:00:00.000Z&quot;</span></div></div>
+<div class="map-chip"></div>
+</div><p class="caption"></p></div>
+<div class="controls">
+  <button type="button" class="ctl-toggle"></button>
+  <input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน">
+</div>
+</figure><hr>
+<h2 id="sec-3">3. มาตรฐานร่วมทุก Endpoint</h2>
+<h3 id="sec-3-1">3.1 Headers</h3>
+<ul>
+<li>Request ที่มี body (POST, PUT) ต้องส่ง <code>Content-Type: application/json</code> มิฉะนั้น → <code>415</code></li>
+<li>Response ทั้งหมดเป็น <code>application/json; charset=utf-8</code> (ยกเว้น <code>204</code> ที่ไม่มี body)</li>
+<li>Server ไม่ส่ง header <code>X-Powered-By</code></li>
+</ul>
+<h3 id="sec-3-2">3.2 รูปแบบ Response สำเร็จ</h3>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<p><code>GET /api/tasks</code> มี <code>meta</code> เพิ่ม: <code>{ &quot;success&quot;: true, &quot;data&quot;: [ ... ], &quot;meta&quot;: { &quot;total&quot;: 3 } }</code></p>
+<h3 id="sec-3-3">3.3 รูปแบบ Response ผิดพลาด</h3>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;VALIDATION_ERROR&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Request validation failed&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;details&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+      <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;field&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;title&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;title is required&quot;</span> <span class="hljs-punctuation">}</span>
+    <span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<div class="code"><span class="lang">ts</span><pre tabindex="0"><code><span class="hljs-keyword">interface</span> <span class="hljs-title class_">ErrorResponse</span> {
+  <span class="hljs-attr">success</span>: <span class="hljs-literal">false</span>;
+  <span class="hljs-attr">error</span>: {
+    <span class="hljs-attr">code</span>: <span class="hljs-title class_">ErrorCode</span>;
+    <span class="hljs-attr">message</span>: <span class="hljs-built_in">string</span>;
+    <span class="hljs-attr">details</span>?: { <span class="hljs-attr">field</span>: <span class="hljs-built_in">string</span>; <span class="hljs-attr">message</span>: <span class="hljs-built_in">string</span> }[]; <span class="hljs-comment">// มีเฉพาะ VALIDATION_ERROR</span>
+  };
+}</code></pre></div>
+<h3 id="sec-3-4">3.4 Error Codes</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>HTTP</th>
+<th><code>code</code></th>
+<th>ใช้เมื่อ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="st st-4">400</span></td>
+<td><code>VALIDATION_ERROR</code></td>
+<td>body / params / query ไม่ผ่าน validation</td>
+</tr>
+<tr>
+<td><span class="st st-4">400</span></td>
+<td><code>INVALID_JSON</code></td>
+<td>body ไม่ใช่ JSON ที่ถูกต้อง</td>
+</tr>
+<tr>
+<td><span class="st st-4">404</span></td>
+<td><code>TASK_NOT_FOUND</code></td>
+<td>ไม่พบ task ตาม id</td>
+</tr>
+<tr>
+<td><span class="st st-4">404</span></td>
+<td><code>CATEGORY_NOT_FOUND</code></td>
+<td>ไม่พบ category ตาม id</td>
+</tr>
+<tr>
+<td><span class="st st-4">409</span></td>
+<td><code>CATEGORY_NAME_TAKEN</code></td>
+<td>ชื่อ category ซ้ำกับที่มีอยู่ (ไม่สนตัวพิมพ์เล็ก/ใหญ่)</td>
+</tr>
+<tr>
+<td><span class="st st-4">404</span></td>
+<td><code>ROUTE_NOT_FOUND</code></td>
+<td>เรียก path ที่ไม่มีอยู่</td>
+</tr>
+<tr>
+<td><span class="st st-4">405</span></td>
+<td><code>METHOD_NOT_ALLOWED</code></td>
+<td>ใช้ method ที่ไม่รองรับ เช่น PATCH (มี header <code>Allow</code>)</td>
+</tr>
+<tr>
+<td><span class="st st-4">413</span></td>
+<td><code>PAYLOAD_TOO_LARGE</code></td>
+<td>body ของ POST/PUT ใหญ่เกิน 100kb</td>
+</tr>
+<tr>
+<td><span class="st st-4">415</span></td>
+<td><code>UNSUPPORTED_MEDIA_TYPE</code></td>
+<td>POST/PUT ไม่ได้ส่ง <code>Content-Type: application/json</code></td>
+</tr>
+<tr>
+<td><span class="st st-5">500</span></td>
+<td><code>INTERNAL_ERROR</code></td>
+<td>ข้อผิดพลาดฝั่ง server / ฐานข้อมูล (ไม่เปิดเผยรายละเอียด SQL)</td>
+</tr>
+</tbody></table></div>
+<h3 id="sec-3-5">3.5 Validation Rules กลาง</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Rule</th>
+<th>ข้อความ error</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code> (param)</td>
+<td>จำนวนเต็มบวก <code>1 – 2147483647</code> ไม่มีเลข 0 นำหน้า (<code>&quot;abc&quot;</code>, <code>&quot;0&quot;</code>, <code>&quot;-1&quot;</code>, <code>&quot;1.5&quot;</code>, <code>&quot;01&quot;</code> → 400)</td>
+<td><code>id must be a positive integer</code></td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td>ต้องเป็น <code>string</code></td>
+<td><code>title must be a string</code></td>
+</tr>
+<tr>
+<td></td>
+<td>trim แล้วยาว <code>1 – 200</code> ตัวอักษร (ช่องว่างล้วน = ว่าง)</td>
+<td><code>title must be 1-200 characters</code></td>
+</tr>
+<tr>
+<td></td>
+<td>ต้องส่งมา</td>
+<td><code>title is required</code></td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>optional: <code>string</code> หรือ <code>null</code>; trim แล้วไม่เกิน <code>1000</code> ตัวอักษร; ไม่ส่ง / <code>null</code> / ช่องว่างล้วน → เก็บเป็น <code>null</code></td>
+<td><code>description must be a string or null</code> / <code>description must be at most 1000 characters</code></td>
+</tr>
+<tr>
+<td><code>isCompleted</code></td>
+<td>ต้องเป็น <code>boolean</code> จริง — ไม่รับ <code>&quot;true&quot;</code>, <code>1</code>, <code>0</code>, <code>null</code> (ใช้เฉพาะ PUT)</td>
+<td><code>isCompleted must be a boolean</code> / <code>isCompleted is required</code></td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td>optional: <code>&quot;high&quot;</code> / <code>&quot;medium&quot;</code> / <code>&quot;low&quot;</code> (ตัวพิมพ์เล็กเท่านั้น, ไม่รับ <code>null</code>); ไม่ส่ง → <code>&quot;medium&quot;</code></td>
+<td><code>priority must be one of: high, medium, low</code></td>
+</tr>
+<tr>
+<td><code>dueDate</code></td>
+<td>optional: วันที่จริงรูปแบบ <code>&quot;YYYY-MM-DD&quot;</code> หรือ <code>null</code> (ไม่รับเวลา, <code>&quot;2026-02-30&quot;</code> → 400); ไม่ส่ง → <code>null</code></td>
+<td><code>dueDate must be a date in YYYY-MM-DD format or null</code></td>
+</tr>
+<tr>
+<td><code>categoryId</code></td>
+<td>optional: จำนวนเต็มบวก (number ไม่ใช่ string) หรือ <code>null</code>; ไม่ส่ง → <code>null</code></td>
+<td><code>categoryId must be a positive integer or null</code></td>
+</tr>
+<tr>
+<td></td>
+<td>ต้องเป็น id ที่มีอยู่จริง (ตรวจโดย FK ของ SQL Server)</td>
+<td><code>categoryId does not exist</code></td>
+</tr>
+<tr>
+<td><code>name</code> (category)</td>
+<td>ต้องส่ง, <code>string</code>, trim แล้วยาว <code>1 – 100</code></td>
+<td><code>name is required</code> / <code>name must be a string</code> / <code>name must be 1-100 characters</code></td>
+</tr>
+<tr>
+<td><code>color</code> (category)</td>
+<td>optional: <code>&quot;#RRGGBB&quot;</code> (hex 6 หลัก, เก็บเป็นตัวพิมพ์ใหญ่) หรือ <code>null</code>; ไม่ส่ง → <code>null</code></td>
+<td><code>color must be a hex colour like #1E88E5 or null</code></td>
+</tr>
+<tr>
+<td>ฟิลด์อื่น</td>
+<td>ฟิลด์ที่ endpoint ไม่รับ (เช่น <code>id</code>, <code>createdAt</code>, <code>updatedAt</code>) → 400</td>
+<td><code>&lt;field&gt; is not allowed</code></td>
+</tr>
+<tr>
+<td>Body</td>
+<td>ต้องเป็น JSON object (ไม่ใช่ array)</td>
+<td><code>body must be a JSON object</code> (field = <code>body</code>)</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>Validation รายงาน <strong>ทุก field ที่ผิด</strong> พร้อมกันใน <code>details</code> ไม่หยุดที่ error แรก<br>ทุก query ไปยัง SQL Server ใช้ <strong>parameterized query</strong> (<code>request.input(...)</code>) เพื่อป้องกัน SQL Injection</p>
+</blockquote>
+<figure class="scene" data-scene="validation" aria-label="แอนิเมชันแสดง validator ตรวจ body แล้วเพิ่ม error ทีละรายการโดยไม่หยุดที่ error แรก จากนั้นตอบ 400" style="margin-inline:0">
+<header><p class="scene-tag">MOTION 3</p><h4>Validation รายงานทุกฟิลด์พร้อมกัน</h4></header>
+<div class="stage"><div class="val-grid">
+<div class="val-box"><h5>Request body</h5>
+<div class="val-line">{</div>
+<div class="val-line" data-order="2">&nbsp;&nbsp;"title": "   ",</div>
+<div class="val-line" data-order="0">&nbsp;&nbsp;"isCompleted": true,</div>
+<div class="val-line" data-order="1">&nbsp;&nbsp;"id": 10</div>
+<div class="val-line">}</div>
+</div>
+<div class="val-box"><h5>error.details</h5>
+<div class="val-item"><b>isCompleted</b>: isCompleted is not allowed</div>
+<div class="val-item"><b>id</b>: id is not allowed</div>
+<div class="val-item"><b>title</b>: title must be 1-200 characters</div>
+</div>
+</div>
+<div class="val-result"><span class="st st-4">400 VALIDATION_ERROR</span></div><p class="caption"></p></div>
+<div class="controls">
+  <button type="button" class="ctl-toggle"></button>
+  <input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน">
+</div>
+</figure><hr>
+<h2 id="sec-4">4. รายละเอียดแต่ละ Endpoint</h2>
+<h3 id="sec-4-1">4.1 <code>GET /api/tasks</code> — ดึงรายการ task</h3>
+<p><strong>Query Parameters (ทั้งหมด optional)</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Type</th>
+<th>Rule</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>isCompleted</code></td>
+<td>string</td>
+<td>ต้องเป็น <code>&quot;true&quot;</code> หรือ <code>&quot;false&quot;</code> เท่านั้น (ส่งซ้ำหลายค่า → 400)</td>
+<td>ไม่กรอง</td>
+</tr>
+<tr>
+<td><code>search</code></td>
+<td>string</td>
+<td>ค้นใน <code>title</code> แบบ &quot;มีคำนี้อยู่&quot; ไม่เกิน 100 ตัวอักษร (trim); <code>%</code> <code>_</code> <code>[</code> ถูกค้นตามตัวอักษรจริง</td>
+<td>ไม่กรอง</td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td>string</td>
+<td><code>high</code> / <code>medium</code> / <code>low</code></td>
+<td>ไม่กรอง</td>
+</tr>
+<tr>
+<td><code>categoryId</code></td>
+<td>string</td>
+<td>จำนวนเต็มบวก เช่น <code>?categoryId=2</code></td>
+<td>ไม่กรอง</td>
+</tr>
+</tbody></table></div>
+<p><strong>การเรียงลำดับ:</strong> คงที่ <code>created_at DESC, id DESC</code> (ใหม่ → เก่า) — query อื่นที่ไม่รู้จักจะถูกละเลย</p>
+<p><strong>Request ตัวอย่าง</strong></p>
+<div class="code"><span class="lang">http</span><pre tabindex="0"><code>GET /api/tasks?isCompleted=false&amp;search=report&amp;priority=high&amp;categoryId=1</code></pre></div>
+<p><strong>Response <code>200 OK</code></strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+    <span class="hljs-punctuation">{</span>
+      <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Write weekly report&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;description&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Send to team lead before Friday&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;isCompleted&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;priority&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;high&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;dueDate&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-07&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;categoryId&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;createdAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T08:30:00.000Z&quot;</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">&quot;updatedAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T08:30:00.000Z&quot;</span>
+    <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;meta&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;total&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span> <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<blockquote>
+<p>ไม่พบข้อมูล → ยังคงเป็น <code>200</code> พร้อม <code>&quot;data&quot;: []</code> และ <code>&quot;meta&quot;: { &quot;total&quot;: 0 }</code></p>
+</blockquote>
+<p><strong>Error Responses</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>เมื่อ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="st st-4">400</span></td>
+<td><code>isCompleted</code> ไม่ใช่ <code>true</code>/<code>false</code>, <code>search</code> ยาวเกิน 100, <code>priority</code> / <code>categoryId</code> ไม่ถูกต้อง</td>
+</tr>
+<tr>
+<td><span class="st st-5">500</span></td>
+<td>ฐานข้อมูลผิดพลาด</td>
+</tr>
+</tbody></table></div>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;VALIDATION_ERROR&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Request validation failed&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;details&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+      <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;field&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isCompleted&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isCompleted must be &#x27;true&#x27; or &#x27;false&#x27;&quot;</span> <span class="hljs-punctuation">}</span>
+    <span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<hr>
+<h3 id="sec-4-2">4.2 <code>GET /api/tasks/:id</code> — ดึง task เดียว</h3>
+<p><strong>Path Parameter:</strong> <code>id</code> — จำนวนเต็มบวก</p>
+<p><strong>Request ตัวอย่าง</strong></p>
+<div class="code"><span class="lang">http</span><pre tabindex="0"><code>GET /api/tasks/2</code></pre></div>
+<p><strong>Response <code>200 OK</code></strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Write weekly report&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;description&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Send to team lead before Friday&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;isCompleted&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;priority&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;high&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;dueDate&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-07&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;categoryId&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;createdAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T08:30:00.000Z&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;updatedAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T08:30:00.000Z&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<p><strong>Error Responses</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>เมื่อ</th>
+<th>ตัวอย่าง <code>error</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="st st-4">400</span></td>
+<td><code>id</code> ไม่ใช่จำนวนเต็มบวก</td>
+<td><code>{ &quot;code&quot;: &quot;VALIDATION_ERROR&quot;, &quot;details&quot;: [{ &quot;field&quot;: &quot;id&quot;, &quot;message&quot;: &quot;id must be a positive integer&quot; }] }</code></td>
+</tr>
+<tr>
+<td><span class="st st-4">404</span></td>
+<td>ไม่พบ task</td>
+<td><code>{ &quot;code&quot;: &quot;TASK_NOT_FOUND&quot;, &quot;message&quot;: &quot;Task with id 99 not found&quot; }</code></td>
+</tr>
+<tr>
+<td><span class="st st-5">500</span></td>
+<td>ฐานข้อมูลผิดพลาด</td>
+<td><code>{ &quot;code&quot;: &quot;INTERNAL_ERROR&quot;, &quot;message&quot;: &quot;Internal server error&quot; }</code></td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="sec-4-3">4.3 <code>POST /api/tasks</code> — สร้าง task ใหม่</h3>
+<blockquote>
+<p><strong>กฎสำคัญ:</strong> รับ <strong><code>title</code></strong> (บังคับ) และ <code>description</code>, <code>priority</code>, <code>dueDate</code>, <code>categoryId</code> (ไม่บังคับ) เท่านั้น — ส่งฟิลด์อื่น (รวมถึง <code>isCompleted</code>) → <code>400</code><br><code>isCompleted</code> เริ่มต้นเป็น <code>false</code>; <code>createdAt</code> และ <code>updatedAt</code> มาจาก default ของ SQL Server (ค่าเท่ากัน)<br>ถ้าต้องการให้ task เป็น &quot;เสร็จแล้ว&quot; ให้สร้างก่อน แล้วใช้ <code>PUT</code></p>
+</blockquote>
+<p><strong>Headers:</strong> <code>Content-Type: application/json</code></p>
+<p><strong>Request Body</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Rule</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>title</code></td>
+<td>string</td>
+<td>✅</td>
+<td>trim แล้วยาว 1–200 ตัวอักษร</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string | null</td>
+<td>❌</td>
+<td>trim แล้วไม่เกิน 1000 ตัวอักษร; ช่องว่างล้วน → <code>null</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td>string</td>
+<td>❌</td>
+<td><code>high</code> / <code>medium</code> / <code>low</code></td>
+<td><code>&quot;medium&quot;</code></td>
+</tr>
+<tr>
+<td><code>dueDate</code></td>
+<td>string | null</td>
+<td>❌</td>
+<td><code>&quot;YYYY-MM-DD&quot;</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>categoryId</code></td>
+<td>number | null</td>
+<td>❌</td>
+<td>id ของ category ที่มีอยู่จริง</td>
+<td><code>null</code></td>
+</tr>
+</tbody></table></div>
+<div class="code"><span class="lang">ts</span><pre tabindex="0"><code><span class="hljs-keyword">interface</span> <span class="hljs-title class_">CreateTaskRequest</span> {
+  <span class="hljs-attr">title</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">description</span>?: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;
+  <span class="hljs-attr">priority</span>?: <span class="hljs-string">&#x27;high&#x27;</span> | <span class="hljs-string">&#x27;medium&#x27;</span> | <span class="hljs-string">&#x27;low&#x27;</span>;
+  <span class="hljs-attr">dueDate</span>?: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;
+  <span class="hljs-attr">categoryId</span>?: <span class="hljs-built_in">number</span> | <span class="hljs-literal">null</span>;
+}</code></pre></div>
+<p><strong>SQL ที่ใช้</strong> (parameter ของ <code>mssql</code> + <code>OUTPUT INSERTED</code> คืนแถวที่บันทึกจริง)</p>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-keyword">INSERT INTO</span> dbo.tasks (title, description, priority, due_date, category_id)
+OUTPUT INSERTED.id, INSERTED.title, INSERTED.description, INSERTED.is_completed,
+       INSERTED.priority, INSERTED.due_date, INSERTED.category_id,
+       INSERTED.created_at, INSERTED.updated_at
+<span class="hljs-keyword">VALUES</span> (<span class="hljs-variable">@title</span>, <span class="hljs-variable">@description</span>, <span class="hljs-variable">@priority</span>, <span class="hljs-variable">@dueDate</span>, <span class="hljs-variable">@categoryId</span>);
+<span class="hljs-comment">-- categoryId ไม่มีอยู่จริง -&gt; SQL error 547 (FK_tasks_categories) -&gt; แปลงเป็น 400 categoryId does not exist</span></code></pre></div>
+<p><strong>Request ตัวอย่าง</strong></p>
+<div class="code"><span class="lang">http</span><pre tabindex="0"><code>POST /api/tasks
+<span class="hljs-attribute">Content-Type</span><span class="hljs-punctuation">: </span>application/json
+
+{
+  &quot;title&quot;: &quot;  Write weekly report  &quot;,
+  &quot;description&quot;: &quot;Send to team lead before Friday&quot;,
+  &quot;priority&quot;: &quot;high&quot;,
+  &quot;dueDate&quot;: &quot;2026-11-07&quot;,
+  &quot;categoryId&quot;: 1
+}</code></pre></div>
+<p><strong>Response <code>201 Created</code></strong><br>Header: <code>Location: /api/tasks/3</code></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">3</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Write weekly report&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;description&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Send to team lead before Friday&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;isCompleted&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;priority&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;high&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;dueDate&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-07&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;categoryId&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;createdAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T09:00:00.000Z&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;updatedAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T09:00:00.000Z&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<p><strong>Error Responses</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>เมื่อ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="st st-4">400</span></td>
+<td>ไม่ส่ง <code>title</code>, <code>title</code> ไม่ใช่ string / ว่าง / ยาวเกิน 200, <code>description</code> ไม่ใช่ string/null หรือยาวเกิน 1000, <code>priority</code> / <code>dueDate</code> / <code>categoryId</code> ไม่ถูกต้อง, <code>categoryId</code> ไม่มีอยู่จริง, มีฟิลด์อื่น, body ไม่ใช่ object, JSON ผิดรูปแบบ (<code>INVALID_JSON</code>)</td>
+</tr>
+<tr>
+<td><span class="st st-4">415</span></td>
+<td>ไม่ได้ส่ง <code>Content-Type: application/json</code></td>
+</tr>
+<tr>
+<td><span class="st st-5">500</span></td>
+<td>ฐานข้อมูลผิดพลาด</td>
+</tr>
+</tbody></table></div>
+<p><strong>ตัวอย่าง 400</strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-comment">// Request: { &quot;title&quot;: &quot;   &quot;, &quot;isCompleted&quot;: true, &quot;id&quot;: 10 }</span>
+<span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;VALIDATION_ERROR&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Request validation failed&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;details&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+      <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;field&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isCompleted&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isCompleted is not allowed&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;field&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;id&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;id is not allowed&quot;</span> <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;field&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;title&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;title must be 1-200 characters&quot;</span> <span class="hljs-punctuation">}</span>
+    <span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<hr>
+<h3 id="sec-4-4">4.4 <code>PUT /api/tasks/:id</code> — แก้ไข task (Full Update)</h3>
+<blockquote>
+<p><strong>กฎสำคัญ:</strong> PUT คือการแทนที่ทั้งก้อน — <strong>ต้องส่ง <code>title</code> และ <code>isCompleted</code> ครบทั้งคู่</strong> ขาดตัวใดตัวหนึ่ง → <code>400</code></p>
+</blockquote>
+<p><strong>Headers:</strong> <code>Content-Type: application/json</code><br><strong>Path Parameter:</strong> <code>id</code> — จำนวนเต็มบวก</p>
+<p><strong>Request Body</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>title</code></td>
+<td>string</td>
+<td>✅</td>
+<td>trim แล้วยาว 1–200 ตัวอักษร</td>
+</tr>
+<tr>
+<td><code>isCompleted</code></td>
+<td>boolean</td>
+<td>✅</td>
+<td>boolean จริงเท่านั้น</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string | null</td>
+<td>❌</td>
+<td>trim แล้วไม่เกิน 1000; <strong>ถ้าไม่ส่ง จะถูกตั้งเป็น <code>null</code></strong> (ตามหลัก full replace)</td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td>string</td>
+<td>❌</td>
+<td><strong>ถ้าไม่ส่ง จะถูกตั้งเป็น <code>&quot;medium&quot;</code></strong></td>
+</tr>
+<tr>
+<td><code>dueDate</code></td>
+<td>string | null</td>
+<td>❌</td>
+<td><strong>ถ้าไม่ส่ง จะถูกตั้งเป็น <code>null</code></strong></td>
+</tr>
+<tr>
+<td><code>categoryId</code></td>
+<td>number | null</td>
+<td>❌</td>
+<td><strong>ถ้าไม่ส่ง จะถูกตั้งเป็น <code>null</code></strong> (ต้องมีอยู่จริง)</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>⚠️ Frontend ต้องส่งค่าเดิมของ <code>priority</code> / <code>dueDate</code> / <code>categoryId</code> มาทุกครั้งที่ PUT มิฉะนั้นค่าจะถูกรีเซ็ต</p>
+</blockquote>
+<div class="code"><span class="lang">ts</span><pre tabindex="0"><code><span class="hljs-keyword">interface</span> <span class="hljs-title class_">UpdateTaskRequest</span> {
+  <span class="hljs-attr">title</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">isCompleted</span>: <span class="hljs-built_in">boolean</span>;
+  <span class="hljs-attr">description</span>?: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;
+  <span class="hljs-attr">priority</span>?: <span class="hljs-string">&#x27;high&#x27;</span> | <span class="hljs-string">&#x27;medium&#x27;</span> | <span class="hljs-string">&#x27;low&#x27;</span>;
+  <span class="hljs-attr">dueDate</span>?: <span class="hljs-built_in">string</span> | <span class="hljs-literal">null</span>;
+  <span class="hljs-attr">categoryId</span>?: <span class="hljs-built_in">number</span> | <span class="hljs-literal">null</span>;
+}</code></pre></div>
+<p><strong>SQL ที่ใช้</strong></p>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-keyword">UPDATE</span> dbo.tasks
+<span class="hljs-keyword">SET</span> title <span class="hljs-operator">=</span> <span class="hljs-variable">@title</span>,
+    description <span class="hljs-operator">=</span> <span class="hljs-variable">@description</span>,
+    is_completed <span class="hljs-operator">=</span> <span class="hljs-variable">@isCompleted</span>,
+    priority <span class="hljs-operator">=</span> <span class="hljs-variable">@priority</span>,
+    due_date <span class="hljs-operator">=</span> <span class="hljs-variable">@dueDate</span>,
+    category_id <span class="hljs-operator">=</span> <span class="hljs-variable">@categoryId</span>,
+    updated_at <span class="hljs-operator">=</span> SYSUTCDATETIME()
+OUTPUT INSERTED.id, INSERTED.title, INSERTED.description, INSERTED.is_completed,
+       INSERTED.priority, INSERTED.due_date, INSERTED.category_id,
+       INSERTED.created_at, INSERTED.updated_at
+<span class="hljs-keyword">WHERE</span> id <span class="hljs-operator">=</span> <span class="hljs-variable">@id</span>;   <span class="hljs-comment">-- ไม่มีแถวถูกอัปเดต → 404</span></code></pre></div>
+<p><strong>Request ตัวอย่าง</strong></p>
+<div class="code"><span class="lang">http</span><pre tabindex="0"><code>PUT /api/tasks/3
+<span class="hljs-attribute">Content-Type</span><span class="hljs-punctuation">: </span>application/json
+
+{
+  &quot;title&quot;: &quot;Write weekly report (v2)&quot;,
+  &quot;description&quot;: &quot;Include sprint metrics&quot;,
+  &quot;isCompleted&quot;: true
+}</code></pre></div>
+<p><strong>Response <code>200 OK</code></strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">3</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Write weekly report (v2)&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;description&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Include sprint metrics&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;isCompleted&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;priority&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;medium&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;dueDate&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;categoryId&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;createdAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T09:00:00.000Z&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;updatedAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-03T10:15:00.000Z&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<blockquote>
+<p><code>updatedAt</code> ถูกตั้งเป็น <code>SYSUTCDATETIME()</code> ทุกครั้งที่ PUT สำเร็จ; <code>createdAt</code> ไม่เปลี่ยน</p>
+</blockquote>
+<figure class="scene" data-scene="put" aria-label="แอนิเมชันเปรียบเทียบ task ก่อนและหลัง PUT โดย priority, dueDate และ categoryId ที่ไม่ได้ส่งถูกรีเซ็ต" style="margin-inline:0">
+<header><p class="scene-tag">MOTION 4</p><h4>PUT แทนที่ทั้งก้อน: ฟิลด์ที่ไม่ส่งจะถูกรีเซ็ต</h4></header>
+<div class="stage"><table class="put-table"><thead><tr><th>ฟิลด์</th><th class="put-before">ก่อน PUT</th><th>Body ที่ส่ง</th><th>หลัง PUT</th></tr></thead><tbody>
+<tr class="put-row" data-note="title: ใช้ค่าที่ส่งมา (บังคับส่ง)"><td>title</td><td class="put-before">Write weekly report</td><td class="">Write weekly report (v2)</td><td><span class="put-after put-sent">Write weekly report (v2)</span></td></tr>
+<tr class="put-row" data-note="description: ใช้ค่าที่ส่งมา"><td>description</td><td class="put-before">Send to team lead before Friday</td><td class="">Include sprint metrics</td><td><span class="put-after put-sent">Include sprint metrics</span></td></tr>
+<tr class="put-row" data-note="isCompleted: ใช้ค่าที่ส่งมา (บังคับส่ง)"><td>isCompleted</td><td class="put-before">false</td><td class="">true</td><td><span class="put-after put-sent">true</span></td></tr>
+<tr class="put-row" data-note="priority: ไม่ได้ส่ง จึงกลับเป็นค่าเริ่มต้น &quot;medium&quot;"><td>priority</td><td class="put-before">high</td><td class="put-unsent">ไม่ส่ง</td><td><span class="put-after put-reset">&quot;medium&quot;</span></td></tr>
+<tr class="put-row" data-note="dueDate: ไม่ได้ส่ง จึงถูกตั้งเป็น null"><td>dueDate</td><td class="put-before">2026-11-07</td><td class="put-unsent">ไม่ส่ง</td><td><span class="put-after put-reset">null</span></td></tr>
+<tr class="put-row" data-note="categoryId: ไม่ได้ส่ง จึงถูกตั้งเป็น null"><td>categoryId</td><td class="put-before">1</td><td class="put-unsent">ไม่ส่ง</td><td><span class="put-after put-reset">null</span></td></tr>
+<tr class="put-row" data-note="updatedAt: ถูกตั้งด้วย SYSUTCDATETIME() ทุกครั้งที่ PUT สำเร็จ"><td>updatedAt</td><td class="put-before">09:00:00</td><td class="put-unsent">–</td><td><span class="put-after ">10:15:00</span></td></tr>
+</tbody></table><p class="caption"></p></div>
+<div class="controls">
+  <button type="button" class="ctl-toggle"></button>
+  <input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน">
+</div>
+</figure><p><strong>ลำดับการตรวจสอบ</strong></p>
+<ol>
+<li><code>Content-Type</code> → 415</li>
+<li>JSON ถูกต้อง → 400 <code>INVALID_JSON</code></li>
+<li><code>id</code> และ body ผ่าน validation → 400 <code>VALIDATION_ERROR</code> (รายงาน error ของ <code>id</code> และ body รวมกัน)</li>
+<li>พบ task ในฐานข้อมูล → 404 <code>TASK_NOT_FOUND</code></li>
+</ol>
+<p><strong>Error Responses</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>เมื่อ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="st st-4">400</span></td>
+<td><code>id</code> ไม่ถูกต้อง, <strong>ขาด <code>title</code> หรือ <code>isCompleted</code></strong>, ชนิดข้อมูลผิด, ความยาวเกิน, มีฟิลด์อื่น</td>
+</tr>
+<tr>
+<td><span class="st st-4">404</span></td>
+<td>ไม่พบ task ตาม <code>id</code></td>
+</tr>
+<tr>
+<td><span class="st st-4">415</span></td>
+<td>ไม่ได้ส่ง <code>Content-Type: application/json</code></td>
+</tr>
+<tr>
+<td><span class="st st-5">500</span></td>
+<td>ฐานข้อมูลผิดพลาด</td>
+</tr>
+</tbody></table></div>
+<p><strong>ตัวอย่าง 400 — ส่งไม่ครบ</strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-comment">// Request: PUT /api/tasks/3   { &quot;title&quot;: &quot;Only title&quot; }</span>
+<span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;VALIDATION_ERROR&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Request validation failed&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;details&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+      <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;field&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isCompleted&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;isCompleted is required&quot;</span> <span class="hljs-punctuation">}</span>
+    <span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<p><strong>ตัวอย่าง 404</strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;TASK_NOT_FOUND&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Task with id 99 not found&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<hr>
+<h3 id="sec-4-5">4.5 <code>DELETE /api/tasks/:id</code> — ลบ task</h3>
+<p><strong>Path Parameter:</strong> <code>id</code> — จำนวนเต็มบวก<br><strong>Request Body:</strong> ไม่มี (ถ้าส่งมาจะถูกละเลย)</p>
+<p><strong>Request ตัวอย่าง</strong></p>
+<div class="code"><span class="lang">http</span><pre tabindex="0"><code>DELETE /api/tasks/3</code></pre></div>
+<p><strong>Response <code>204 No Content</code></strong> — ไม่มี body</p>
+<blockquote>
+<p>ใช้ <code>DELETE FROM dbo.tasks WHERE id = @id</code> แล้วตรวจ <code>rowsAffected</code> — ถ้าเป็น <code>0</code> → <code>404</code><br>เป็น hard delete; การเรียกลบ id เดิมซ้ำจะได้ <code>404</code>; IDENTITY ไม่นำเลข id ที่ลบแล้วกลับมาใช้</p>
+</blockquote>
+<p><strong>Error Responses</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>เมื่อ</th>
+<th>ตัวอย่าง <code>error</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="st st-4">400</span></td>
+<td><code>id</code> ไม่ใช่จำนวนเต็มบวก</td>
+<td><code>{ &quot;code&quot;: &quot;VALIDATION_ERROR&quot;, &quot;details&quot;: [{ &quot;field&quot;: &quot;id&quot;, &quot;message&quot;: &quot;id must be a positive integer&quot; }] }</code></td>
+</tr>
+<tr>
+<td><span class="st st-4">404</span></td>
+<td>ไม่พบ task</td>
+<td><code>{ &quot;code&quot;: &quot;TASK_NOT_FOUND&quot;, &quot;message&quot;: &quot;Task with id 3 not found&quot; }</code></td>
+</tr>
+<tr>
+<td><span class="st st-5">500</span></td>
+<td>ฐานข้อมูลผิดพลาด</td>
+<td><code>{ &quot;code&quot;: &quot;INTERNAL_ERROR&quot;, &quot;message&quot;: &quot;Internal server error&quot; }</code></td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="sec-4-6">4.6 <code>/api/categories</code> — จัดการหมวดหมู่</h3>
+<p>รูปแบบเหมือน <code>/api/tasks</code> ทุกอย่าง (response <code>{ success, data }</code>, validation รายงานทุกฟิลด์, <code>415</code> / <code>405</code> เหมือนกัน)</p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Body</th>
+<th>ผลลัพธ์</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/categories</code></td>
+<td>–</td>
+<td><code>200</code> <code>{ data: Category[], meta: { total } }</code> เรียง <code>name, id</code></td>
+</tr>
+<tr>
+<td><code>GET /api/categories/:id</code></td>
+<td>–</td>
+<td><code>200</code> / <code>404 CATEGORY_NOT_FOUND</code></td>
+</tr>
+<tr>
+<td><code>POST /api/categories</code></td>
+<td><code>{ name, color? }</code></td>
+<td><code>201</code> + <code>Location: /api/categories/:id</code> / <code>400</code> / <code>409 CATEGORY_NAME_TAKEN</code></td>
+</tr>
+<tr>
+<td><code>PUT /api/categories/:id</code></td>
+<td><code>{ name, color? }</code> (full replace: ไม่ส่ง <code>color</code> → <code>null</code>)</td>
+<td><code>200</code> / <code>400</code> / <code>404</code> / <code>409</code></td>
+</tr>
+<tr>
+<td><code>DELETE /api/categories/:id</code></td>
+<td>–</td>
+<td><code>204</code> / <code>404</code> — task ในหมวดนี้<strong>ไม่ถูกลบ</strong> แต่ <code>categoryId</code> กลายเป็น <code>null</code></td>
+</tr>
+</tbody></table></div>
+<figure class="scene" data-scene="category" aria-label="แอนิเมชันแสดงการลบ category ซึ่งทำให้ categoryId ของ task ทั้งสามเปลี่ยนเป็น null โดย task ไม่ถูกลบ" style="margin-inline:0">
+<header><p class="scene-tag">MOTION 5</p><h4>ลบ category แล้ว task ยังอยู่</h4></header>
+<div class="stage"><div class="cat-card"><b>งาน</b><span>category id = 1</span></div>
+<div class="cat-bus"></div>
+<div class="task-grid"><div class="task-card"><b>task 2</b><span class="task-chip"><span class="old">categoryId: 1</span><span class="new">categoryId: null</span></span></div><div class="task-card"><b>task 3</b><span class="task-chip"><span class="old">categoryId: 1</span><span class="new">categoryId: null</span></span></div><div class="task-card"><b>task 4</b><span class="task-chip"><span class="old">categoryId: 1</span><span class="new">categoryId: null</span></span></div></div>
+<div class="cat-result"><span class="st st-2">204 No Content</span></div><p class="caption"></p></div>
+<div class="controls">
+  <button type="button" class="ctl-toggle"></button>
+  <input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน">
+</div>
+</figure><p><strong>Request ตัวอย่าง</strong></p>
+<div class="code"><span class="lang">http</span><pre tabindex="0"><code>POST /api/categories
+<span class="hljs-attribute">Content-Type</span><span class="hljs-punctuation">: </span>application/json
+
+{ &quot;name&quot;: &quot;  งาน  &quot;, &quot;color&quot;: &quot;#1e88e5&quot; }</code></pre></div>
+<p><strong>Response <code>201 Created</code></strong></p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;งาน&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;color&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;#1E88E5&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;createdAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-04T09:37:46.472Z&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;updatedAt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-11-04T09:37:46.472Z&quot;</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre></div>
+<p><strong>ตัวอย่าง 409</strong> (ชื่อซ้ำ — collation ของ DB ไม่สนตัวพิมพ์เล็ก/ใหญ่ <code>&quot;Work&quot;</code> = <code>&quot;work&quot;</code>)</p>
+<div class="code"><span class="lang">json</span><pre tabindex="0"><code><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;CATEGORY_NAME_TAKEN&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;message&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;A category with this name already exists&quot;</span> <span class="hljs-punctuation">}</span> <span class="hljs-punctuation">}</span></code></pre></div>
+<hr>
+<h2 id="sec-5">5. สรุป Status Code ต่อ Endpoint</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th align="center">200</th>
+<th align="center">201</th>
+<th align="center">204</th>
+<th align="center">400</th>
+<th align="center">404</th>
+<th align="center">405</th>
+<th align="center">415</th>
+<th align="center">500</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/tasks</code></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>GET /api/tasks/:id</code></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>POST /api/tasks</code></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>PUT /api/tasks/:id</code></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>DELETE /api/tasks/:id</code></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>GET /api/categories</code></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>GET /api/categories/:id</code></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>POST /api/categories</code></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>PUT /api/categories/:id</code></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td><code>DELETE /api/categories/:id</code></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+</tr>
+<tr>
+<td>method อื่นบน path เหล่านี้</td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center"></td>
+<td align="center">✅</td>
+<td align="center"></td>
+<td align="center"></td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p><code>POST</code> / <code>PUT /api/categories</code> ตอบ <code>409 CATEGORY_NAME_TAKEN</code> เพิ่มเติมเมื่อชื่อซ้ำ</p>
+</blockquote>
+<blockquote>
+<p><code>POST</code> / <code>PUT</code> ทุก endpoint ตอบ <code>413 PAYLOAD_TOO_LARGE</code> เมื่อ body ใหญ่เกิน 100kb</p>
+</blockquote>
+<blockquote>
+<p>ทุก path ที่ไม่ตรง route → <code>404 ROUTE_NOT_FOUND</code><br><code>405</code> มี header <code>Allow</code>: <code>GET, POST</code> (สำหรับ <code>/api/tasks</code>, <code>/api/categories</code>) และ <code>GET, PUT, DELETE</code> (สำหรับ <code>/:id</code>)</p>
+</blockquote>
+<hr>
+<h2 id="sec-6">6. โครงสร้างโปรเจกต์ (ตามที่ implement จริง)</h2>
+<div class="code"><pre tabindex="0"><code>API_todolist/backend/            (frontend อยู่ที่ ../frontend)
+├── src/
+│   ├── app.ts                          # สร้าง Express app, middleware, routes, error handler
+│   ├── server.ts                       # อ่าน PORT, ประกอบ dependencies, listen, graceful shutdown
+│   ├── config/db.ts                    # อ่าน DB_* จาก env + connection pool ของ mssql
+│   ├── routes/health.routes.ts         # GET /health
+│   ├── routes/testdb.routes.ts         # GET /testdb (ตรวจการเชื่อมต่อ DB)
+│   ├── routes/{task,category}.routes.ts           # /api/tasks, /api/categories
+│   ├── controllers/{task,category}.controller.ts  # HTTP layer
+│   ├── services/{task,category}.service.ts        # business logic (not found → 404)
+│   ├── repositories/{task,category}.repository.ts # SQL (parameterized) + mapRowTo*
+│   ├── validators/common.validator.ts  # helper ที่ใช้ร่วมกัน (id, body, text)
+│   ├── validators/{task,category}.validator.ts    # validation rules ตามข้อ 3.5
+│   ├── middlewares/http.middleware.ts  # requireJson (415), methodNotAllowed (405)
+│   ├── errors/app-error.ts             # AppError (400/404/409)
+│   ├── errors/sql-error.ts             # ตรวจ SQL error FK (547) / UNIQUE (2627, 2601)
+│   ├── scripts/run-sql.ts              # npm run db:migrate
+│   ├── types/{task,category}.types.ts
+│   ├── test-utils/test-server.ts
+│   └── **/*.test.ts                    # node:test
+├── sql/001_create_users.sql … 008_create_reminders.sql  # 1 ตารางต่อไฟล์ (tasks ครบใน 004)
+├── sql/009_seed_dev.sql                # ข้อมูลตัวอย่าง (dev เท่านั้น)
+├── sql/_archive/                       # migration เดิม (ไม่ถูกรัน)
+├── requests/*.http                     # VS Code REST Client
+├── .env.example                        # PORT, DB_SERVER, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, ...
+├── package.json                        # npm start / dev / test / typecheck / db:migrate
+└── tsconfig.json</code></pre></div>
+<p><strong>Library:</strong> <code>express</code>, <code>mssql</code>, <code>typescript</code> (type check เท่านั้น — Node 24 รัน <code>.ts</code> ได้โดยตรง), ใช้ <code>node --env-file</code> แทน <code>dotenv</code> และ <code>node:test</code> สำหรับเทสต์<br><strong>ความปลอดภัย:</strong> เก็บ credentials ใน <code>.env</code> (ไม่ commit — ถ้ารหัสผ่านมีอักขระพิเศษเช่น <code>#</code> ให้ครอบด้วยเครื่องหมายคำพูด), ไม่ส่ง error ของ SQL ออกไปใน response</p>
+<hr>
+<!-- <h2 id="sec-7">7. สิ่งที่ยังไม่ทำ (อาจเพิ่มภายหลัง)</h2>
+<div class="table-wrap" tabindex="0"><table> -->
+<!-- <thead>
+<tr>
+<th>รายการ</th>
+<th>หมายเหตุ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sort</code> / <code>order</code> ใน GET</td>
+<td>ตอนนี้เรียงตายตัว <code>created_at DESC, id DESC</code> (อาจเพิ่มเรียงตาม <code>updatedAt</code> / <code>title</code>)</td>
+</tr>
+<tr>
+<td>Pagination</td>
+<td>ตอนนี้คืนทุกแถว (<code>meta.total</code> = จำนวนที่คืน)</td>
+</tr>
+<tr>
+<td><code>user_id</code> / Authentication</td>
+<td>ดูแผนใน <a href="./DB_SCHEMA.md">DB_SCHEMA.md ข้อ 5</a></td>
+</tr> -->
+</tbody></table></div>
+
+</main>
+</div>
+<!-- <footer>สร้างจาก API_DESIGN.md</footer> -->
+<script>
+(() => {
+                      
+                     
+                            
+                    
+   
+                    
+                                 
+   
+                      
+               
+                    
+                   
+                 
+                    
+                    
+                 
+                  
+                   
+   
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v        , a = 0, b = 1)         => Math.min(b, Math.max(a, v));
+  const ease = (p        )         => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+  const seg = (t        , a        , b        )         => ease(clamp((t - a) / (b - a)));
+  const all =                        (root            , selector        )      =>
+    Array.from(root.querySelectorAll   (selector));
+  const one =                        (root            , selector        )    => {
+    const el = root.querySelector   (selector);
+    if (!el) throw new Error(`Missing element: ${selector}`);
+    return el;
+  };
+
+  /** Seekable player: every frame is a pure function of time, so scrubbing and pausing are trivial. */
+  function createPlayer(root             , initial          )         {
+    const toggle = one                   (root, '.ctl-toggle');
+    const range = one                  (root, '.ctl-range');
+    let def = initial;
+    let t = 0;
+    let playing = !reduced;
+    let visible = false;
+    let scheduled = false;
+    let last = 0;
+
+    const draw = ()       => {
+      def.render(t);
+      range.value = String(Math.round((t / def.duration) * 1000));
+    };
+    const syncToggle = ()       => {
+      toggle.textContent = playing ? '❚❚ หยุด' : '▶ เล่น';
+      toggle.setAttribute('aria-pressed', String(playing));
+    };
+    const tick = (now        )       => {
+      scheduled = false;
+      if (!playing || !visible) return;
+      t += Math.min(now - last, 100);
+      last = now;
+      if (t >= def.duration) t = 0;
+      draw();
+      schedule();
+    };
+    function schedule()       {
+      if (scheduled || !playing || !visible) return;
+      scheduled = true;
+      requestAnimationFrame(tick);
+    }
+    const start = ()       => {
+      last = performance.now();
+      schedule();
+    };
+
+    toggle.addEventListener('click', () => {
+      playing = !playing;
+      if (playing && t >= def.duration - 1) t = 0;
+      syncToggle();
+      start();
+    });
+    range.addEventListener('input', () => {
+      playing = false;
+      t = (Number(range.value) / 1000) * (def.duration - 1);
+      syncToggle();
+      draw();
+    });
+
+    new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      start();
+    }, { threshold: 0.15 }).observe(root);
+
+    new ResizeObserver(() => {
+      def.layout?.();
+      draw();
+    }).observe(one(root, '.stage'));
+
+    const reset = ()       => {
+      def.layout?.();
+      t = reduced ? def.duration - 1 : 0;
+      draw();
+    };
+    syncToggle();
+    reset();
+
+    return {
+      replace(next) {
+        def = next;
+        reset();
+        start();
+      },
+    };
+  }
+
+  /* ---------- Scene 1: request journey ---------- */
+
+  const SCENARIOS             = [
+    {
+      id: 'create',
+      request: 'POST /api/tasks  { "title": "  Write weekly report  " }',
+      status: 201,
+      stop: 6,
+      errorAt: 99,
+      steps: [
+        'Client ส่ง POST พร้อม Content-Type: application/json',
+        'express.json() แปลง body เป็น object (จำกัดไม่เกิน 100kb)',
+        'Route จับคู่ path แล้ว requireJson ตรวจ Content-Type ผ่าน',
+        'Controller เรียก validator เพื่อ trim title และตรวจทุกฟิลด์',
+        'Service ส่งข้อมูลต่อให้ repository',
+        'Repository รัน INSERT แบบ parameterized query',
+        'SQL Server บันทึกแถวและคืนค่าผ่าน OUTPUT INSERTED',
+      ],
+      back: 'Repository แปลงแถวเป็น camelCase แล้ว Controller ตอบ 201 พร้อม header Location',
+      badge: '201 Created',
+      result: 'Location: /api/tasks/3\n{ "success": true, "data": { "id": 3, "title": "Write weekly report", ... } }',
+    },
+    {
+      id: 'json',
+      request: 'POST /api/tasks  { "title": ',
+      status: 400,
+      stop: 1,
+      errorAt: 1,
+      steps: [
+        'Client ส่ง body ที่ไม่ใช่ JSON ที่ถูกต้อง',
+        'express.json() แปลง body ไม่ได้ และส่ง error ไปที่ errorHandler',
+      ],
+      back: 'errorHandler ตอบ 400 ทันที โดย request ไม่ถึง route',
+      badge: '400 INVALID_JSON',
+      result: '{ "success": false, "error": { "code": "INVALID_JSON", "message": "Request body is not valid JSON" } }',
+    },
+    {
+      id: 'media',
+      request: 'POST /api/tasks  (Content-Type: text/plain)',
+      status: 415,
+      stop: 2,
+      errorAt: 2,
+      steps: [
+        'Client ส่ง body โดย Content-Type ไม่ใช่ application/json',
+        'express.json() ข้ามการแปลง เพราะไม่ใช่ JSON',
+        'requireJson ปฏิเสธ request ก่อนถึง Controller',
+      ],
+      back: 'requireJson ตอบ 415 กลับไปโดยตรง',
+      badge: '415 UNSUPPORTED_MEDIA_TYPE',
+      result: '{ "success": false, "error": { "code": "UNSUPPORTED_MEDIA_TYPE", "message": "Content-Type must be application/json" } }',
+    },
+    {
+      id: 'validation',
+      request: 'POST /api/tasks  { "title": "   ", "isCompleted": true, "id": 10 }',
+      status: 400,
+      stop: 3,
+      errorAt: 3,
+      steps: [
+        'Client ส่ง JSON ที่รูปแบบถูกต้อง แต่ค่าไม่ผ่านกฎ',
+        'express.json() แปลง body สำเร็จ',
+        'requireJson ตรวจ Content-Type ผ่าน',
+        'validator พบปัญหา 3 ฟิลด์ และรายงานพร้อมกันทั้งหมด',
+      ],
+      back: 'errorHandler ตอบ 400 พร้อม details โดยไม่แตะฐานข้อมูล',
+      badge: '400 VALIDATION_ERROR',
+      result: '{ "success": false, "error": { "code": "VALIDATION_ERROR", "details": [ isCompleted, id, title ] } }',
+    },
+    {
+      id: 'missing',
+      request: 'GET /api/tasks/99',
+      status: 404,
+      stop: 6,
+      errorAt: 4,
+      steps: [
+        'Client ขอ task id 99',
+        'express.json() ไม่มี body ให้แปลง',
+        'Route ส่ง request ไปที่ Controller',
+        'validator ตรวจว่า id เป็นจำนวนเต็มบวก ผ่าน',
+        'Service ขอข้อมูลจาก repository',
+        'Repository รัน SELECT แบบ parameterized query',
+        'SQL Server ไม่พบแถวที่ id = 99',
+      ],
+      back: 'Repository คืน null แล้ว Service โยน TASK_NOT_FOUND ให้ errorHandler ตอบ 404',
+      badge: '404 TASK_NOT_FOUND',
+      result: '{ "success": false, "error": { "code": "TASK_NOT_FOUND", "message": "Task with id 99 not found" } }',
+    },
+    {
+      id: 'conflict',
+      request: 'POST /api/categories  { "name": "work" }',
+      status: 409,
+      stop: 6,
+      errorAt: 5,
+      steps: [
+        'Client สร้าง category ชื่อที่มีอยู่แล้ว',
+        'express.json() แปลง body สำเร็จ',
+        'requireJson ตรวจ Content-Type ผ่าน',
+        'validator ตรวจ name และ color ผ่าน',
+        'Service ส่งข้อมูลต่อให้ repository',
+        'Repository รัน INSERT แบบ parameterized query',
+        'UNIQUE constraint ปฏิเสธ เพราะ "Work" และ "work" ถือว่าซ้ำกัน',
+      ],
+      back: 'Repository แปลง SQL error เป็น CATEGORY_NAME_TAKEN แล้ว errorHandler ตอบ 409',
+      badge: '409 CATEGORY_NAME_TAKEN',
+      result: '{ "success": false, "error": { "code": "CATEGORY_NAME_TAKEN", "message": "A category with this name already exists" } }',
+    },
+  ];
+
+  function mountJourney(root             )       {
+    const pipe = one(root, '.pipe');
+    const nodes = all(root, '.node');
+    const packet = one(root, '.packet');
+    const track = one(root, '.track');
+    const caption = one(root, '.caption');
+    const request = one(root, '.req');
+    const result = one(root, '.result');
+    const badge = one(result, '.st');
+    const pre = one(result, 'pre');
+    const tabs = all                   (root, '.tab');
+    const HOP = 560;
+    const DWELL = 300;
+    const STOP_HOLD = 900;
+    const BACK_HOP = 240;
+    const HOLD = 4200;
+    let points                          = [];
+
+    const layout = ()       => {
+      const vertical = (nodes[1]?.offsetTop ?? 0) > (nodes[0]?.offsetTop ?? 0);
+      points = nodes.map((n) =>
+        vertical
+          ? [n.offsetLeft + 17, n.offsetTop + n.offsetHeight / 2]
+          : [n.offsetLeft + n.offsetWidth / 2, n.offsetTop + 17],
+      );
+      const first = points[0] ?? [0, 0];
+      const lastPoint = points[points.length - 1] ?? first;
+      track.style.left = `${first[0]}px`;
+      track.style.top = `${first[1]}px`;
+      track.style.width = vertical ? '2px' : `${lastPoint[0] - first[0]}px`;
+      track.style.height = vertical ? `${lastPoint[1] - first[1]}px` : '2px';
+    };
+
+    const build = (s          )           => {
+      const forwardEnd = s.stop * (HOP + DWELL);
+      const backStart = forwardEnd + STOP_HOLD;
+      const backEnd = backStart + s.stop * BACK_HOP;
+      request.textContent = s.request;
+      badge.textContent = s.badge;
+      badge.className = `st st-${String(s.status)[0]}`;
+      pre.textContent = s.result;
+      return {
+        duration: backEnd + 400 + HOLD,
+        layout,
+        render(t) {
+          let pos        ;
+          if (t < forwardEnd) {
+            const i = Math.floor(t / (HOP + DWELL));
+            pos = i + ease(clamp((t - i * (HOP + DWELL)) / HOP));
+          } else if (t < backStart) {
+            pos = s.stop;
+          } else {
+            pos = s.stop * (1 - seg(t, backStart, backEnd));
+          }
+          const returning = t >= backStart;
+          const low = Math.floor(pos);
+          const from = points[low] ?? [0, 0];
+          const to = points[Math.min(low + 1, points.length - 1)] ?? from;
+          const f = pos - low;
+          packet.style.transform = `translate(${from[0] + (to[0] - from[0]) * f}px, ${from[1] + (to[1] - from[1]) * f}px)`;
+          const failed = s.status >= 400 && returning && pos <= s.errorAt;
+          const blockedHere = s.status >= 400 && t >= forwardEnd && s.errorAt === s.stop;
+          packet.classList.toggle('is-err', failed || blockedHere);
+          packet.classList.toggle('is-ok', s.status < 400 && returning);
+          nodes.forEach((n, i) => {
+            n.classList.toggle('on', i <= s.stop && (returning || pos >= i - 0.02));
+            n.classList.toggle('skip', t >= forwardEnd && i > s.stop);
+            n.classList.toggle('err', s.status >= 400 && i === s.errorAt && (returning ? pos <= i : t >= forwardEnd && blockedHere));
+          });
+          caption.textContent = returning ? s.back : (s.steps[Math.min(Math.round(pos), s.stop)] ?? '');
+          result.style.opacity = String(seg(t, backEnd, backEnd + 400));
+        },
+      };
+    };
+
+    const first = SCENARIOS[0];
+    if (!first) return;
+    const player = createPlayer(root, build(first));
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const scenario = SCENARIOS.find((s) => s.id === tab.dataset.id);
+        if (!scenario) return;
+        tabs.forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
+        player.replace(build(scenario));
+      });
+    });
+  }
+
+  /* ---------- Scene 2: snake_case row -> camelCase JSON ---------- */
+
+  function mountMapping(root             )       {
+    const stage = one(root, '.map-stage');
+    const left = all(root, '.map-left .map-row');
+    const right = all(root, '.map-right .map-row');
+    const chip = one(root, '.map-chip');
+    const note = one(root, '.caption');
+    const START = 500;
+    const STEP = 780;
+    const end = START + left.length * STEP;
+    let from                          = [];
+    let to                          = [];
+
+    const position = (el             )                   => {
+      const a = el.getBoundingClientRect();
+      const b = stage.getBoundingClientRect();
+      return [a.left - b.left, a.top - b.top];
+    };
+    createPlayer(root, {
+      duration: end + 3600,
+      layout() {
+        from = left.map(position);
+        to = right.map(position);
+      },
+      render(t) {
+        const index = Math.floor((t - START) / STEP);
+        const active = index >= 0 && index < left.length ? index : -1;
+        left.forEach((row, i) => {
+          row.classList.toggle('active', i === active);
+          row.classList.toggle('done', i < index);
+        });
+        right.forEach((row, i) => {
+          row.style.opacity = String(seg(t, START + i * STEP + STEP * 0.55, START + i * STEP + STEP * 0.8));
+        });
+        const source = left[active];
+        const target = right[active];
+        if (active < 0 || !source || !target) {
+          chip.style.opacity = '0';
+          note.textContent = index < 0
+            ? 'ข้อมูลในฐานข้อมูลเป็น snake_case'
+            : 'ครบแล้ว: ชื่อ snake_case ไม่หลุดออกไปนอก repository';
+          return;
+        }
+        const p = seg(t, START + active * STEP, START + active * STEP + STEP * 0.7);
+        const a = from[active] ?? [0, 0];
+        const b = to[active] ?? a;
+        chip.style.opacity = String(p < 0.98 ? 1 : 0);
+        chip.style.transform = `translate(${a[0] + (b[0] - a[0]) * p}px, ${a[1] + (b[1] - a[1]) * p}px)`;
+        chip.textContent = (p < 0.5 ? source.dataset.chip : target.dataset.chip) ?? '';
+        note.textContent = source.dataset.note ?? '';
+      },
+    });
+  }
+
+  /* ---------- Scene 3: validation reports every field ---------- */
+
+  function mountValidation(root             )       {
+    const lines = all(root, '.val-line');
+    const items = all(root, '.val-item');
+    const caption = one(root, '.caption');
+    const result = one(root, '.val-result');
+    const START = 600;
+    const STEP = 1500;
+    const end = START + items.length * STEP;
+    const CAPTIONS = [
+      'isCompleted ส่งตอนสร้างไม่ได้: บันทึก error แล้วตรวจต่อ',
+      'id เป็นฟิลด์ที่ endpoint ไม่รับ: บันทึก error แล้วตรวจต่อ',
+      'title เหลือความยาว 0 หลัง trim: บันทึก error ตัวที่สาม',
+    ];
+    createPlayer(root, {
+      duration: end + 3800,
+      render(t) {
+        const index = Math.floor((t - START) / STEP);
+        lines.forEach((line) => {
+          const order = Number(line.dataset.order);
+          line.classList.toggle('active', order === index);
+          line.classList.toggle('bad', order < index);
+        });
+        items.forEach((item, i) => {
+          const p = seg(t, START + i * STEP + 500, START + i * STEP + 900);
+          item.style.opacity = String(p);
+          item.style.transform = `translateX(${(1 - p) * 14}px)`;
+        });
+        result.style.opacity = String(seg(t, end, end + 350));
+        caption.textContent = index < 0
+          ? 'validator เริ่มตรวจ body'
+          : (CAPTIONS[index] ?? 'ตอบ 400 ครั้งเดียว โดย client เห็นทุกปัญหาพร้อมกัน');
+      },
+    });
+  }
+
+  /* ---------- Scene 4: PUT is a full replace ---------- */
+
+  function mountPut(root             )       {
+    const rows = all(root, '.put-row');
+    const caption = one(root, '.caption');
+    const START = 500;
+    const STEP = 880;
+    const end = START + rows.length * STEP;
+    createPlayer(root, {
+      duration: end + 3800,
+      render(t) {
+        const index = Math.floor((t - START) / STEP);
+        rows.forEach((row, i) => {
+          row.classList.toggle('active', i === index);
+          const p = seg(t, START + i * STEP + 250, START + i * STEP + 620);
+          const after = row.querySelector             ('.put-after');
+          if (after) after.style.opacity = String(p);
+        });
+        const current = rows[index];
+        caption.textContent = index < 0
+          ? 'PUT /api/tasks/3 ส่งมาเพียง title, description และ isCompleted'
+          : (current?.dataset.note ?? 'ฟิลด์ที่ไม่ส่งถูกรีเซ็ต ดังนั้น Frontend ต้องส่งค่าเดิมมาทุกครั้ง');
+      },
+    });
+  }
+
+  /* ---------- Scene 5: deleting a category keeps its tasks ---------- */
+
+  function mountCategoryDelete(root             )       {
+    const category = one(root, '.cat-card');
+    const bus = one(root, '.cat-bus');
+    const grid = one(root, '.task-grid');
+    const chips = all(root, '.task-chip');
+    const caption = one(root, '.caption');
+    const result = one(root, '.cat-result');
+    const DELETE_AT = 1300;
+    const CHIPS_AT = 2500;
+    const CHIP_STEP = 520;
+    const end = CHIPS_AT + chips.length * CHIP_STEP;
+    createPlayer(root, {
+      duration: end + 4000,
+      render(t) {
+        const gone = seg(t, DELETE_AT, DELETE_AT + 700);
+        category.style.opacity = String(1 - gone * 0.55);
+        category.style.transform = `scale(${1 - gone * 0.06})`;
+        category.classList.toggle('deleted', t >= DELETE_AT);
+        const link = 1 - seg(t, DELETE_AT + 300, DELETE_AT + 900);
+        bus.style.opacity = String(link);
+        grid.style.setProperty('--stub', String(link));
+        chips.forEach((chip, i) => {
+          const p = seg(t, CHIPS_AT + i * CHIP_STEP, CHIPS_AT + i * CHIP_STEP + 380);
+          const oldValue = one(chip, '.old');
+          const newValue = one(chip, '.new');
+          oldValue.style.opacity = String(1 - p);
+          newValue.style.opacity = String(p);
+        });
+        result.style.opacity = String(seg(t, end, end + 350));
+        caption.textContent =
+          t < DELETE_AT ? 'Category id 1 มี task อยู่ 3 รายการ'
+          : t < CHIPS_AT ? 'DELETE /api/categories/1 ลบเฉพาะแถวของ category'
+          : t < end ? 'FK_tasks_categories (ON DELETE SET NULL) ตั้ง categoryId เป็น null'
+          : 'task ทั้งหมดยังอยู่ครบ และ API ตอบ 204 โดยไม่มี body';
+      },
+    });
+  }
+
+  /* ---------- Page ---------- */
+
+  const mounts                                              = {
+    journey: mountJourney,
+    mapping: mountMapping,
+    validation: mountValidation,
+    put: mountPut,
+    category: mountCategoryDelete,
+  };
+  all(document, '[data-scene]').forEach((root) => mounts[root.dataset.scene ?? '']?.(root));
+
+  const links = all                   (document, '.toc a');
+  const spy = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      links.forEach((link) => {
+        const active = link.getAttribute('href') === `#${entry.target.id}`;
+        link.classList.toggle('current', active);
+        if (active) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+    }
+  }, { rootMargin: '-10% 0px -75% 0px' });
+  all(document, 'main h2[id], main h3[id]').forEach((heading) => spy.observe(heading));
+})();
+
+</script>
+</body>
+</html>

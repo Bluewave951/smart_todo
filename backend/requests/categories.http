@@ -1,0 +1,78 @@
+### Smart Todo - /api/categories CRUD
+### Use with VS Code "REST Client" extension (click "Send Request")
+### Run top to bottom: request 2 saves the new id for the following requests.
+
+@baseUrl = http://localhost:3000
+
+### 1) List categories (ordered by name) -> 200 { success, data: [...], meta: { total } }
+GET {{baseUrl}}/api/categories
+
+### 2) Create (name required, color optional #RRGGBB) -> 201 + Location header
+###    name is trimmed, color is stored upper-case
+# @name createCategory
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+
+{
+  "name": "  ทดสอบหมวด  ",
+  "color": "#ab47bc"
+}
+
+### 3) Get the created category -> 200
+GET {{baseUrl}}/api/categories/{{createCategory.response.body.data.id}}
+
+### 4) Duplicate name (case-insensitive) -> 409 CATEGORY_NAME_TAKEN
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+
+{
+  "name": "ทดสอบหมวด"
+}
+
+### 5) Create a task inside this category -> 201
+# @name taskInCategory
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "งานในหมวดทดสอบ",
+  "categoryId": {{createCategory.response.body.data.id}}
+}
+
+### 6) Tasks of this category -> 200
+GET {{baseUrl}}/api/tasks?categoryId={{createCategory.response.body.data.id}}
+
+### 7) Full update (omit color -> null) -> 200
+PUT {{baseUrl}}/api/categories/{{createCategory.response.body.data.id}}
+Content-Type: application/json
+
+{
+  "name": "หมวดที่แก้ชื่อแล้ว"
+}
+
+### 8) Delete category -> 204 (its tasks stay, categoryId becomes null)
+DELETE {{baseUrl}}/api/categories/{{createCategory.response.body.data.id}}
+
+### 9) The task still exists with categoryId: null -> 200
+GET {{baseUrl}}/api/tasks/{{taskInCategory.response.body.data.id}}
+
+### 10) Clean up the test task -> 204
+DELETE {{baseUrl}}/api/tasks/{{taskInCategory.response.body.data.id}}
+
+### ---------------- Error cases ----------------
+
+### 11) Invalid body: blank name, bad colour, unknown field -> 400 (all listed)
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+
+{
+  "name": "   ",
+  "color": "blue",
+  "id": 1
+}
+
+### 12) Category not found -> 404 CATEGORY_NOT_FOUND
+GET {{baseUrl}}/api/categories/999999
+
+### 13) Unsupported method -> 405 + Allow: GET, PUT, DELETE
+PATCH {{baseUrl}}/api/categories/1

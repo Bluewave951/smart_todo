@@ -1,0 +1,19 @@
+### Smart Todo - Health check
+### Use with VS Code "REST Client" extension (click "Send Request")
+
+@baseUrl = http://localhost:3000
+
+### 1) Health check -> 200 { "status": "ok" }
+GET {{baseUrl}}/health
+
+### 2) HEAD (used by some load balancers) -> 200, no body
+HEAD {{baseUrl}}/health
+
+### 3) Old path under /api no longer exists -> 404 ROUTE_NOT_FOUND
+GET {{baseUrl}}/api/health
+
+### 4) Wrong method -> 404 ROUTE_NOT_FOUND
+POST {{baseUrl}}/health
+
+### 5) Database connectivity -> 200 { status: "ok", database: "connected" } or 503
+GET {{baseUrl}}/testdb

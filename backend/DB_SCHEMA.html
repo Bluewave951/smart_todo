@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Todo — SQL Server Schema Design</title>
+<style>
+:root {
+  --paper: #f8f7f3;
+  --surface: #ffffff;
+  --ink: #18212b;
+  --muted: #566372;
+  --line: #dcdcd4;
+  --accent: #0b7a6f;
+  --panel: #0f1720;
+  --panel-2: #18232e;
+  --panel-line: #2d3a47;
+  --panel-ink: #e8eef3;
+  --panel-muted: #a3b1bf;
+  --teal: #2dd4bf;
+  --green: #4ade80;
+  --red: #fb8282;
+  --amber: #fbbf24;
+  --sans: "Noto Sans Thai", "Leelawadee UI", "Segoe UI", Tahoma, sans-serif;
+  --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Noto Sans Thai", "Leelawadee UI", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.75 var(--sans); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.hero { background: var(--panel); color: var(--panel-ink); padding: 56px 32px 48px; }
+.hero-inner { max-width: 1240px; margin: 0 auto; }
+.hero .eyebrow { margin: 0 0 8px; font: 600 13px var(--mono); letter-spacing: .08em; color: var(--teal); }
+.hero h1 { margin: 0 0 24px; font-size: clamp(30px, 5vw, 50px); line-height: 1.2; }
+.hero dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 32px; margin: 0; }
+.hero dt { font-size: 13px; color: var(--panel-muted); }
+.hero dd { margin: 0; font-size: 15px; }
+.hero a { color: var(--teal); }
+.hero code { background: var(--panel-2); color: var(--panel-ink); }
+
+.layout { max-width: 1240px; margin: 0 auto; padding: 0 32px 72px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; }
+.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 8px 28px 0; font-size: 14px; line-height: 1.45; }
+.toc summary { font-weight: 700; margin-bottom: 8px; cursor: pointer; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc a { display: block; padding: 5px 10px; color: var(--muted); text-decoration: none; border-left: 2px solid var(--line); }
+.toc a:hover { color: var(--ink); }
+.toc a.current { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+.toc .lv3 a { padding-left: 22px; font-size: 13px; }
+.toc code { background: none; padding: 0; font-size: 12px; color: inherit; }
+
+main { min-width: 0; padding-top: 12px; }
+main h2 { margin: 48px 0 16px; padding-top: 8px; font-size: 28px; line-height: 1.3; }
+main h3 { margin: 36px 0 12px; font-size: 20px; line-height: 1.4; }
+main hr { border: 0; border-top: 1px solid var(--line); margin: 44px 0 0; }
+blockquote { margin: 16px 0; padding: 10px 16px; background: #eef5f2; border-left: 3px solid var(--accent); }
+blockquote p { margin: 0; }
+code { font: .88em var(--mono); background: #ecebe5; padding: .12em .36em; border-radius: 4px; overflow-wrap: anywhere; }
+
+.table-wrap { overflow-x: auto; margin: 16px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.55; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #f0efe9; font-weight: 600; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+th[align="center"], td[align="center"] { text-align: center; }
+
+.m, .st { display: inline-block; padding: 1px 8px; border-radius: 4px; font: 600 12.5px/1.6 var(--mono); white-space: nowrap; }
+.m-GET { background: #dbeafe; color: #123f85; }
+.m-POST { background: #d6f3df; color: #0d5a2b; }
+.m-PUT { background: #fdeccb; color: #7a4a05; }
+.m-DELETE { background: #fbdcdc; color: #8c1d1d; }
+.st-2 { background: #d6f3df; color: #0d5a2b; }
+.st-4 { background: #fdeccb; color: #7a4a05; }
+.st-5 { background: #fbdcdc; color: #8c1d1d; }
+
+.code { position: relative; margin: 16px 0; background: var(--panel); border-radius: 8px; }
+.code .lang { position: absolute; top: 8px; right: 12px; font: 11px var(--mono); color: var(--panel-muted); }
+.code pre { margin: 0; padding: 18px 20px; overflow-x: auto; color: var(--panel-ink); font: 13.5px/1.6 var(--mono); }
+.code code { background: none; padding: 0; font: inherit; overflow-wrap: normal; }
+.hljs-keyword, .hljs-built_in, .hljs-type { color: #7dd3fc; }
+.hljs-string, .hljs-section { color: #86efac; }
+.hljs-number, .hljs-literal { color: #fcd34d; }
+.hljs-comment { color: #93a3b3; }
+.hljs-attr, .hljs-attribute, .hljs-title { color: #5eead4; }
+
+/* ---------- Motion scenes ---------- */
+.scene { margin: 32px 0; background: var(--panel); color: var(--panel-ink); border-radius: 10px; overflow: hidden; }
+.scene > header { padding: 20px 24px 0; }
+.scene-tag { margin: 0; font: 600 12px var(--mono); letter-spacing: .08em; color: var(--teal); }
+.scene h4 { margin: 2px 0 0; font-size: 19px; line-height: 1.4; }
+.stage { padding: 18px 24px 8px; container-type: inline-size; }
+.caption { min-height: 3.4em; margin: 14px 0 0; padding-left: 12px; border-left: 3px solid var(--teal); font-size: 15px; line-height: 1.6; }
+.scene code { background: var(--panel-2); color: var(--panel-ink); }
+.scene .st-2 { background: #173d29; color: #86efac; }
+.scene .st-4 { background: #49350c; color: #fcd34d; }
+.controls { display: flex; align-items: center; gap: 12px; padding: 10px 24px 16px; }
+.ctl-toggle, .tab { font: 600 13px var(--sans); color: var(--panel-ink); background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 6px; cursor: pointer; }
+.ctl-toggle { flex: none; min-width: 78px; min-height: 34px; padding: 4px 10px; }
+.ctl-toggle:hover, .tab:hover { border-color: var(--teal); }
+.ctl-range { flex: 1; min-width: 0; accent-color: var(--teal); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 0; }
+.tab { min-height: 34px; padding: 4px 12px; font-family: var(--mono); font-size: 12.5px; }
+.tab[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #06231f; }
+.req { display: block; padding: 8px 12px; margin-bottom: 16px; background: var(--panel-2) !important; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
+
+.pipe { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.track { position: absolute; background: var(--panel-line); }
+.node { position: relative; padding: 32px 6px 10px; text-align: center; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; transition: border-color .2s, opacity .2s; }
+.node b { display: block; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.node small { display: block; margin-top: 3px; color: var(--panel-muted); font: 11px/1.35 var(--mono); overflow-wrap: anywhere; }
+.node.on { border-color: var(--teal); }
+.node.err { border-color: var(--red); }
+.node.skip { opacity: .38; }
+.packet { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 5px rgba(45, 212, 191, .25); z-index: 2; }
+.packet.is-ok { background: var(--green); box-shadow: 0 0 0 5px rgba(74, 222, 128, .25); }
+.packet.is-err { background: var(--red); box-shadow: 0 0 0 5px rgba(251, 130, 130, .25); }
+.result { margin-top: 12px; padding: 10px 12px; min-height: 96px; background: #0a1016; border: 1px solid var(--panel-line); border-radius: 6px; }
+.result pre { margin: 6px 0 0; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--panel-ink); }
+@container (max-width: 680px) {
+  .pipe { grid-template-columns: 1fr; gap: 6px; }
+  .node { padding: 7px 10px 7px 38px; text-align: left; }
+  .node small { display: inline; margin-left: 8px; }
+  .node b { display: inline; }
+}
+
+.map-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(20px, 9cqw, 90px); }
+.map-col h5 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--panel-muted); }
+.map-row { height: 32px; margin-bottom: 4px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel-2); border: 1px solid transparent; border-radius: 5px; font: 12.5px var(--mono); white-space: nowrap; overflow: hidden; }
+.map-row span { overflow: hidden; text-overflow: ellipsis; }
+.map-row span + span { color: var(--panel-muted); }
+.map-left .map-row.active { border-color: var(--teal); }
+.map-left .map-row.done { opacity: .55; }
+.map-right .map-row { border-color: var(--panel-line); }
+.map-chip { position: absolute; left: 0; top: 0; height: 32px; padding: 0 10px; display: flex; align-items: center; background: var(--teal); color: #06231f; border-radius: 5px; font: 600 12.5px var(--mono); white-space: nowrap; pointer-events: none; z-index: 2; }
+@container (max-width: 520px) {
+  .map-row span + span { display: none; }
+}
+
+.val-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
+.val-box { padding: 12px; background: var(--panel-2); border-radius: 6px; font: 13px/1.5 var(--mono); }
+.val-box h5 { margin: 0 0 8px; font: 600 13px var(--sans); color: var(--panel-muted); }
+.val-line { padding: 3px 8px; border-radius: 4px; border-left: 3px solid transparent; white-space: pre-wrap; }
+.val-line.active { background: rgba(45, 212, 191, .16); border-left-color: var(--teal); }
+.val-line.bad { background: rgba(251, 130, 130, .14); border-left-color: var(--red); }
+.val-item { padding: 6px 8px; margin-bottom: 6px; background: #0a1016; border-left: 3px solid var(--red); border-radius: 4px; overflow-wrap: anywhere; }
+.val-item b { color: var(--red); font-weight: 600; }
+.val-result, .cat-result { margin-top: 12px; }
+@container (max-width: 560px) { .val-grid { grid-template-columns: 1fr; } }
+
+.put-table { table-layout: fixed; font: 12.5px/1.45 var(--mono); }
+.put-table th, .put-table td { padding: 7px 8px; border-bottom: 1px solid var(--panel-line); overflow-wrap: anywhere; }
+.put-table th { background: var(--panel-2); font-family: var(--sans); white-space: normal; }
+.put-row.active td { background: rgba(45, 212, 191, .12); }
+.put-unsent { color: var(--panel-muted); }
+.put-after { display: block; }
+.put-reset { color: var(--amber); font-weight: 600; }
+.put-sent { color: #86efac; }
+@container (max-width: 560px) { .put-before { display: none; } }
+
+.cat-card { width: min(300px, 100%); margin: 0 auto; padding: 10px 14px; text-align: center; background: var(--panel-2); border: 1px solid var(--teal); border-radius: 8px; }
+.cat-card b { display: block; }
+.cat-card span { font: 12.5px var(--mono); color: var(--panel-muted); }
+.cat-card.deleted { border-color: var(--red); border-style: dashed; }
+.cat-card.deleted b { text-decoration: line-through; }
+.cat-bus { position: relative; height: 34px; margin: 0 16.66%; border-bottom: 2px solid var(--teal); }
+.cat-bus::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--teal); }
+.task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.task-card { position: relative; padding: 10px; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; font-size: 13.5px; }
+.task-card::before { content: ""; position: absolute; left: 50%; top: -11px; height: 10px; border-left: 2px solid var(--teal); opacity: var(--stub, 1); }
+.task-card b { display: block; }
+.task-chip { position: relative; display: block; height: 24px; margin-top: 6px; font: 12.5px/24px var(--mono); }
+.task-chip span { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.task-chip .new { color: var(--amber); }
+@container (max-width: 520px) {
+  .task-card { padding: 8px 6px; font-size: 12px; }
+  .task-chip { height: 40px; font-size: 12px; line-height: 20px; }
+  .task-chip span { white-space: normal; width: 100%; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 960px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px 56px; }
+  .toc { position: static; max-height: none; padding: 16px 0 0; }
+  .hero { padding: 40px 16px 32px; }
+  .stage { padding: 14px 14px 8px; }
+  .scene > header, .tabs, .controls { padding-left: 14px; padding-right: 14px; }
+}
+footer { padding: 20px 32px 36px; text-align: center; font-size: 13px; color: var(--muted); }
+/* ---------- DB schema scenes ---------- */
+.src { margin: 12px 0; }
+.src summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+.hero-notes { margin: 0; padding: 0; list-style: none; max-width: 980px; font-size: 14.5px; line-height: 1.7; color: var(--panel-ink); }
+.hero-notes li + li { margin-top: 8px; }
+
+.er { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 44px; padding-left: 28px; }
+.er-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1; }
+.er-line { fill: none; stroke-width: 2; stroke-dasharray: 1; }
+.er-dot { stroke: none; }
+.rule-set-null.er-line { stroke: var(--amber); }
+.rule-cascade.er-line { stroke: var(--red); }
+.rule-no-action.er-line { stroke: #93a3b3; }
+.rule-set-null.er-dot { fill: var(--amber); }
+.rule-cascade.er-dot { fill: var(--red); }
+.rule-no-action.er-dot { fill: #93a3b3; }
+.er-card { position: relative; z-index: 2; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; overflow: hidden; font: 11.5px/1.35 var(--mono); }
+.er-card.active { border-color: var(--teal); }
+.er-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; background: #223040; font-weight: 700; font-size: 12.5px; }
+.er-card header span { color: var(--teal); font-weight: 600; font-size: 11px; }
+.er-col { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-top: 1px solid #243240; }
+.er-col > i { flex: none; padding: 0 4px; border-radius: 3px; font-style: normal; font-size: 9.5px; line-height: 1.5; font-weight: 700; background: #33475a; color: var(--panel-ink); }
+.er-col > i.k-fk { background: #4b3b16; color: var(--amber); }
+.er-col > i.k-pk { background: #114a43; color: var(--teal); }
+.er-col b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.er-col em { margin-left: auto; flex: none; max-width: 56%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; color: var(--panel-muted); }
+.er-users { grid-area: 1 / 1; }
+.er-categories { grid-area: 1 / 2; }
+.er-checklist_items { grid-area: 1 / 3; }
+.er-projects { grid-area: 2 / 1; }
+.er-tasks { grid-area: 2 / 2; }
+.er-reminders { grid-area: 2 / 3; align-self: center; }
+.er-tags { grid-area: 3 / 1; align-self: start; }
+.er-task_tags { grid-area: 3 / 2; align-self: start; }
+.er-legend { grid-area: 3 / 3; position: relative; z-index: 2; align-self: start; font-size: 12.5px; line-height: 1.5; }
+.er-legend div { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.er-legend s { flex: none; width: 22px; height: 0; border-top: 2px solid; text-decoration: none; }
+.er-legend .l-null { border-color: var(--amber); }
+.er-legend .l-cascade { border-color: var(--red); }
+.er-legend .l-none { border-color: #93a3b3; }
+.er-ref { display: none; padding: 4px 9px; border-top: 1px solid #243240; color: var(--amber); font-size: 11.5px; }
+@container (max-width: 700px) {
+  .er { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-left: 0; }
+  .er-lines, .er-legend { display: none; }
+  .er-ref { display: block; }
+  .er-card { grid-area: auto !important; align-self: auto !important; }
+}
+
+.rel-sql { display: block; padding: 8px 12px; margin-bottom: 14px; background: var(--panel-2) !important; border: 1px solid var(--panel-line); border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.rel-sql.firing { border-color: var(--teal); }
+.rel-sql.rejected { border-color: var(--red); }
+.rel-parent { width: min(300px, 100%); margin: 0 auto; padding: 9px 14px; text-align: center; background: var(--panel-2); border: 1px solid var(--teal); border-radius: 8px; }
+.rel-parent b { display: block; font: 600 13px var(--mono); }
+.rel-parent span { font-size: 13px; color: var(--panel-muted); }
+.rel-parent.deleted { border-color: var(--red); border-style: dashed; }
+.rel-parent.deleted b { text-decoration: line-through; }
+.rel-parent.held { border-color: var(--red); }
+.rel-link { width: 2px; height: 26px; margin: 0 auto; background: var(--teal); }
+.rel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rel-child { padding: 9px 10px; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; }
+.rel-child b { display: block; font: 600 12.5px/1.4 var(--mono); overflow-wrap: anywhere; }
+.rel-value { position: relative; display: block; height: 22px; margin-top: 5px; font: 12px/22px var(--mono); }
+.rel-value span { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.rel-child.is-gone { border-color: var(--red); border-style: dashed; }
+.rel-child.is-gone b { text-decoration: line-through; }
+.rel-child.is-gone .new { color: var(--red); }
+.rel-child.is-null { border-color: var(--amber); }
+.rel-child.is-null .new { color: var(--amber); }
+.rel-child.is-stay { border-color: var(--green); }
+.rel-child.is-stay .new { color: var(--green); }
+.rel-child.is-blocked { border-color: var(--teal); }
+.rel-result { margin-top: 12px; }
+.scene .st-5 { background: #4c1d1d; color: #fca5a5; }
+
+.idx-stage { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(16px, 7cqw, 64px); }
+.idx-stage h5 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--panel-muted); overflow-wrap: anywhere; }
+.idx-row, .idx-slot { display: flex; align-items: center; gap: 10px; height: 34px; margin-bottom: 5px; padding: 0 10px; background: var(--panel-2); border: 1px solid transparent; border-radius: 5px; font: 12.5px var(--mono); white-space: nowrap; overflow: hidden; }
+.idx-row b { flex: none; width: 24px; font-weight: 600; }
+.idx-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.idx-row i { margin-left: auto; flex: none; font-style: normal; font-weight: 700; opacity: 0; }
+.idx-row.active { border-color: var(--teal); }
+.idx-row.pass i { opacity: 1; color: var(--green); }
+.idx-row.fail { opacity: .5; }
+.idx-row.fail i { opacity: 1; color: var(--red); }
+.idx-slot { border-color: var(--teal); }
+.idx-chip { position: absolute; left: 0; top: 0; height: 34px; display: flex; align-items: center; padding: 0 10px; background: var(--teal); color: #06231f; border-radius: 5px; font: 600 12.5px var(--mono); white-space: nowrap; pointer-events: none; z-index: 2; }
+.idx-summary { margin-top: 10px; }
+@container (max-width: 560px) {
+  .idx-row .idx-flags, .idx-slot-task { display: none; }
+  .idx-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .idx-stage h5 { font-size: 11px; line-height: 1.5; min-height: 34px; overflow-wrap: normal; word-break: break-word; }
+}
+
+.lane { padding: 12px; margin-bottom: 10px; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 8px; }
+.lane.active { border-color: var(--teal); }
+.lane code { display: block; padding: 0; background: none !important; font-size: 13px; overflow-wrap: anywhere; }
+.lane-result { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 34px; margin-top: 8px; }
+.lane-out { font-size: 17px; font-weight: 600; min-width: 1em; }
+.lane-bad .lane-out { color: var(--red); font-family: var(--mono); letter-spacing: .1em; }
+
+.own-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.own-step { padding: 7px 8px; text-align: center; background: var(--panel-2); border: 1px solid var(--panel-line); border-radius: 6px; font-size: 13px; line-height: 1.35; color: var(--panel-muted); }
+.own-step.active { border-color: var(--teal); color: var(--panel-ink); }
+.own-step.done { border-color: #1f6b5f; color: var(--panel-ink); }
+.own-table { font: 12.5px/1.45 var(--mono); }
+.own-table th, .own-table td { padding: 7px 8px; border-bottom: 1px solid var(--panel-line); background: transparent; }
+.own-table th { background: var(--panel-2); white-space: normal; }
+.own-type { color: var(--panel-muted); font-weight: 500; }
+.own-type.locked { color: var(--amber); font-weight: 700; }
+.own-cell { position: relative; width: 45%; height: 34px; }
+.own-cell span { position: absolute; left: 8px; top: 7px; white-space: nowrap; }
+.own-cell .old { color: var(--amber); }
+.own-cell .new { color: var(--green); }
+.own-query { display: block; margin-top: 12px; padding: 8px 12px; background: var(--panel-2) !important; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.own-denied { margin-top: 10px; }
+@container (max-width: 520px) { .own-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header class="hero"><div class="hero-inner">
+<p class="eyebrow">DATABASE SCHEMA</p>
+<h1>Smart Todo — SQL Server Schema Design</h1>
+<ul class="hero-notes"><li>อ้างอิง: <a href="./API_Design.html">API_DESIGN.md</a></li><li>ไฟล์ SQL (รันตามลำดับ): <a href="./sql/001_create_users.sql">001_create_users</a> → <a href="./sql/002_create_categories.sql">002_create_categories</a> → <a href="./sql/003_create_projects.sql">003_create_projects</a> → <a href="./sql/004_create_tasks.sql">004_create_tasks</a> → <a href="./sql/005_create_tags.sql">005_create_tags</a> → <a href="./sql/006_create_task_tags.sql">006_create_task_tags</a> → <a href="./sql/007_create_checklist_items.sql">007_create_checklist_items</a> → <a href="./sql/008_create_reminders.sql">008_create_reminders</a> → <a href="./sql/009_seed_dev.sql">009_seed_dev</a> (seed = dev เท่านั้น)</li><li>migration เดิมแบบทีละขั้น (001–006) เก็บไว้ที่ <a href="./sql/_archive/">sql/_archive/</a> เพื่อดูประวัติ — <code>npm run db:migrate</code> ไม่รันโฟลเดอร์นี้</li><li>ฐานข้อมูลเป้าหมาย: Azure SQL Database <code>db_smart_todo</code> — รันทั้งหมดด้วย <code>npm run db:migrate</code> (ทุกไฟล์รันซ้ำได้)</li></ul>
+</div></header>
+<div class="layout">
+<nav class="toc" aria-label="สารบัญ"><details open><summary>สารบัญ</summary><ul><li class="lv2"><a href="#sec-0">0. ภาพรวม Schema (ER Diagram)</a></li><li class="lv2"><a href="#sec-1">1. ตาราง <code>dbo.tasks</code></a></li><li class="lv2"><a href="#sec-2">2. CREATE TABLE (<code>004_create_tasks.sql</code>)</a></li><li class="lv2"><a href="#sec-2-2">2.2 ตาราง <code>dbo.categories</code> (<code>002_create_categories.sql</code>)</a></li><li class="lv2"><a href="#sec-2-3">2.3 คอลัมน์ <code>priority</code>, <code>due_date</code>, <code>category_id</code> และ index ของ <code>dbo.tasks</code></a></li><li class="lv2"><a href="#sec-2-4">2.4 ตารางเพิ่มเติม: users, projects, tags, task_tags, checklist_items, reminders</a></li><li class="lv2"><a href="#sec-3">3. ตัวอย่าง INSERT 3 แถว</a></li><li class="lv2"><a href="#sec-4">4. การแมประหว่าง DB ⇄ API JSON</a></li><li class="lv2"><a href="#sec-5">5. การเพิ่ม <code>user_id</code> ในอนาคต (รองรับหลายผู้ใช้)</a></li><li class="lv3"><a href="#sec-5-1">5.1 ขั้นตอน Migration (<code>004_add_user_id_to_tasks.sql</code>)</a></li><li class="lv3"><a href="#sec-5-2">5.2 ข้อควรพิจารณา</a></li><li class="lv3"><a href="#sec-5-3">5.3 ผลกระทบต่อ API Contract</a></li></ul></details></nav>
+<main>
+<h2 id="sec-0">0. ภาพรวม Schema (ER Diagram)</h2>
+<figure class="scene" data-scene="er" aria-label="แอนิเมชันแสดงตารางทั้ง 8 ถูกสร้างตามลำดับไฟล์ 001 ถึง 008 พร้อมเส้นความสัมพันธ์ที่ใช้สีแยกตามกฎ ON DELETE" style="margin-inline:0"><header><p class="scene-tag">MOTION 1</p><h4>ER Diagram: ตารางเกิดขึ้นตามลำดับ migration</h4></header><div class="stage"><div class="er"><svg class="er-lines" aria-hidden="true"></svg><div class="er-card er-users" data-table="users"><header>users<span>001</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><i class="k-uk">UK</i><b>email</b><em>NVARCHAR(254)</em></div><div class="er-col"><b>display_name</b><em>NVARCHAR(100)</em></div><div class="er-col"><b>is_active</b><em>BIT = 1</em></div></div><div class="er-card er-categories" data-table="categories"><header>categories<span>002</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><i class="k-uk">UK</i><b>name</b><em>NVARCHAR(100)</em></div><div class="er-col"><b>color</b><em>CHAR(7) NULL</em></div></div><div class="er-card er-projects" data-table="projects"><header>projects<span>003</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><i class="k-fk">FK</i><b>user_id</b><em>INT NULL</em></div><div class="er-col"><i class="k-uk">UK</i><b>name</b><em>NVARCHAR(100)</em></div><div class="er-col"><b>description</b><em>NVARCHAR(1000)</em></div><div class="er-col"><b>color</b><em>CHAR(7) NULL</em></div><div class="er-col"><b>is_archived</b><em>BIT = 0</em></div><div class="er-ref">FK → users · NO ACTION</div></div><div class="er-card er-tasks" data-table="tasks"><header>tasks<span>004</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><b>title</b><em>NVARCHAR(200)</em></div><div class="er-col"><b>description</b><em>NVARCHAR(1000)</em></div><div class="er-col"><b>is_completed</b><em>BIT = 0</em></div><div class="er-col"><b>priority</b><em>VARCHAR(10)</em></div><div class="er-col"><b>due_date</b><em>DATE NULL</em></div><div class="er-col"><i class="k-fk">FK</i><b>category_id</b><em>INT NULL</em></div><div class="er-col"><i class="k-fk">FK</i><b>project_id</b><em>INT NULL</em></div><div class="er-col"><i class="k-fk">FK</i><b>user_id</b><em>INT NULL</em></div><div class="er-ref">FK → users · NO ACTION</div><div class="er-ref">FK → categories · SET NULL</div><div class="er-ref">FK → projects · SET NULL</div></div><div class="er-card er-tags" data-table="tags"><header>tags<span>005</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><i class="k-fk">FK</i><b>user_id</b><em>INT NULL</em></div><div class="er-col"><i class="k-uk">UK</i><b>name</b><em>NVARCHAR(50)</em></div><div class="er-col"><b>color</b><em>CHAR(7) NULL</em></div><div class="er-ref">FK → users · NO ACTION</div></div><div class="er-card er-task_tags" data-table="task_tags"><header>task_tags<span>006</span></header><div class="er-col"><i class="k-pk">PK,FK</i><b>task_id</b><em>INT</em></div><div class="er-col"><i class="k-pk">PK,FK</i><b>tag_id</b><em>INT</em></div><div class="er-ref">FK → tasks · CASCADE</div><div class="er-ref">FK → tags · CASCADE</div></div><div class="er-card er-checklist_items" data-table="checklist_items"><header>checklist_items<span>007</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><i class="k-fk">FK</i><b>task_id</b><em>INT</em></div><div class="er-col"><b>title</b><em>NVARCHAR(200)</em></div><div class="er-col"><b>is_completed</b><em>BIT = 0</em></div><div class="er-col"><b>sort_order</b><em>INT = 0</em></div><div class="er-ref">FK → tasks · CASCADE</div></div><div class="er-card er-reminders" data-table="reminders"><header>reminders<span>008</span></header><div class="er-col"><i class="k-pk">PK</i><b>id</b><em>INT</em></div><div class="er-col"><i class="k-fk">FK</i><b>task_id</b><em>INT</em></div><div class="er-col"><b>remind_at</b><em>DATETIME2</em></div><div class="er-col"><b>is_sent</b><em>BIT = 0</em></div><div class="er-col"><b>sent_at</b><em>DATETIME2 NULL</em></div><div class="er-ref">FK → tasks · CASCADE</div></div><div class="er-legend"><div><s class="l-null"></s>ON DELETE SET NULL</div><div><s class="l-cascade"></s>ON DELETE CASCADE</div><div><s class="l-none"></s>NO ACTION</div><div>จุดปลายเส้นคือฝั่ง &quot;หลายแถว&quot;</div></div></div><p class="caption"></p></div><div class="controls"><button type="button" class="ctl-toggle"></button><input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน"></div></figure><details class="src"><summary>ดูซอร์สโค้ด Mermaid ของแผนภาพนี้</summary><div class="code"><pre tabindex="0"><code>erDiagram
+    users      |o--o{ projects        : &quot;เป็นเจ้าของ&quot;
+    users      |o--o{ tasks           : &quot;เป็นเจ้าของ&quot;
+    users      |o--o{ tags            : &quot;เป็นเจ้าของ&quot;
+    categories |o--o{ tasks           : &quot;จัดหมวด&quot;
+    projects   |o--o{ tasks           : &quot;อยู่ในโปรเจกต์&quot;
+    tasks      ||--o{ task_tags       : &quot;&quot;
+    tags       ||--o{ task_tags       : &quot;&quot;
+    tasks      ||--o{ checklist_items : &quot;มีขั้นตอนย่อย&quot;
+    tasks      ||--o{ reminders       : &quot;มีการแจ้งเตือน&quot;
+
+    users {
+        INT id PK
+        NVARCHAR(254) email UK
+        NVARCHAR(100) display_name
+        BIT is_active &quot;DEFAULT 1&quot;
+    }
+    categories {
+        INT id PK
+        NVARCHAR(100) name UK
+        CHAR(7) color &quot;NULL&quot;
+    }
+    projects {
+        INT id PK
+        INT user_id FK &quot;NULL&quot;
+        NVARCHAR(100) name &quot;UK ต่อ user&quot;
+        NVARCHAR(1000) description &quot;NULL&quot;
+        CHAR(7) color &quot;NULL&quot;
+        BIT is_archived &quot;DEFAULT 0&quot;
+    }
+    tasks {
+        INT id PK
+        NVARCHAR(200) title
+        NVARCHAR(1000) description &quot;NULL&quot;
+        BIT is_completed &quot;DEFAULT 0&quot;
+        VARCHAR(10) priority &quot;high | medium | low&quot;
+        DATE due_date &quot;NULL&quot;
+        INT category_id FK &quot;NULL, SET NULL&quot;
+        INT project_id FK &quot;NULL, SET NULL&quot;
+        INT user_id FK &quot;NULL&quot;
+    }
+    tags {
+        INT id PK
+        INT user_id FK &quot;NULL&quot;
+        NVARCHAR(50) name &quot;UK ต่อ user&quot;
+        CHAR(7) color &quot;NULL&quot;
+    }
+    task_tags {
+        INT task_id PK,FK &quot;CASCADE&quot;
+        INT tag_id PK,FK &quot;CASCADE&quot;
+    }
+    checklist_items {
+        INT id PK
+        INT task_id FK &quot;CASCADE&quot;
+        NVARCHAR(200) title
+        BIT is_completed &quot;DEFAULT 0&quot;
+        INT sort_order &quot;DEFAULT 0&quot;
+    }
+    reminders {
+        INT id PK
+        INT task_id FK &quot;CASCADE&quot;
+        DATETIME2 remind_at &quot;UTC&quot;
+        BIT is_sent &quot;DEFAULT 0&quot;
+        DATETIME2 sent_at &quot;NULL&quot;
+    }</code></pre></div></details>
+<blockquote>
+<p>ทุกตารางมี <code>created_at</code> (และตารางที่แก้ไขได้มี <code>updated_at</code>) เป็น <code>DATETIME2(3)</code> UTC — ละไว้ในแผนภาพเพื่อให้อ่านง่าย<br>ชื่อตารางใช้ snake_case ตัวพิมพ์เล็ก (SQL Server ไม่สนตัวพิมพ์ใหญ่/เล็กของชื่อ: <code>Tasks</code> = <code>tasks</code>)</p>
+</blockquote>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>ความสัมพันธ์</th>
+<th>ลบฝั่ง &quot;1&quot; แล้วเกิดอะไรขึ้น</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>category / project → tasks</td>
+<td>task <strong>ยังอยู่</strong>, <code>category_id</code> / <code>project_id</code> → <code>NULL</code> (<code>ON DELETE SET NULL</code>)</td>
+</tr>
+<tr>
+<td>task → checklist_items, reminders, task_tags</td>
+<td>ถูกลบตาม (<code>ON DELETE CASCADE</code>) — เป็นส่วนหนึ่งของ task</td>
+</tr>
+<tr>
+<td>tag → task_tags</td>
+<td>ลบเฉพาะการผูก ตัว task ไม่หาย (<code>CASCADE</code>)</td>
+</tr>
+<tr>
+<td>user → projects, tasks, tags</td>
+<td><strong>ลบไม่ได้</strong> ถ้ายังมีข้อมูล (<code>NO ACTION</code>) → ใช้ <code>is_active = 0</code> แทน</td>
+</tr>
+</tbody></table></div>
+<figure class="scene" data-scene="rules" aria-label="แอนิเมชันแสดงผลของการลบ category หรือ project, task, tag และ user ตามกฎ ON DELETE ของแต่ละความสัมพันธ์" style="margin-inline:0"><header><p class="scene-tag">MOTION 2</p><h4>ลบฝั่ง &quot;1&quot; แล้วเกิดอะไรขึ้น</h4></header><div class="tabs" role="group" aria-label="เลือกกรณีการลบ"><button type="button" class="tab" data-id="set-null" aria-pressed="true">ลบ category / project</button><button type="button" class="tab" data-id="cascade" aria-pressed="false">ลบ task</button><button type="button" class="tab" data-id="tag" aria-pressed="false">ลบ tag</button><button type="button" class="tab" data-id="no-action" aria-pressed="false">ลบ user</button></div><div class="stage"><code class="rel-sql"></code><div class="rel-parent"><b></b><span></span></div><div class="rel-link"></div><div class="rel-grid"></div><div class="rel-result"><span class="st"></span></div><p class="caption"></p></div><div class="controls"><button type="button" class="ctl-toggle"></button><input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน"></div></figure><h2 id="sec-1">1. ตาราง <code>dbo.tasks</code></h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Null</th>
+<th>Default</th>
+<th>หมายเหตุ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td><code>INT IDENTITY(1,1)</code></td>
+<td>NO</td>
+<td>auto</td>
+<td>Primary Key (clustered)</td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td><code>NVARCHAR(200)</code></td>
+<td>NO</td>
+<td>–</td>
+<td><code>NVARCHAR</code> รองรับภาษาไทย; CHECK ห้ามเป็นค่าว่าง</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>NVARCHAR(1000)</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>รายละเอียดเพิ่มเติม</td>
+</tr>
+<tr>
+<td><code>is_completed</code></td>
+<td><code>BIT</code></td>
+<td>NO</td>
+<td><code>0</code></td>
+<td><code>0</code> = ยังไม่เสร็จ, <code>1</code> = เสร็จแล้ว</td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td><code>VARCHAR(10)</code></td>
+<td>NO</td>
+<td><code>&#39;medium&#39;</code></td>
+<td><code>high</code> / <code>medium</code> / <code>low</code> (หัวข้อ 2.3)</td>
+</tr>
+<tr>
+<td><code>due_date</code></td>
+<td><code>DATE</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>วันครบกำหนด (หัวข้อ 2.3)</td>
+</tr>
+<tr>
+<td><code>category_id</code></td>
+<td><code>INT</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>FK → <code>categories.id</code> <code>ON DELETE SET NULL</code></td>
+</tr>
+<tr>
+<td><code>project_id</code></td>
+<td><code>INT</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>FK → <code>projects.id</code> <code>ON DELETE SET NULL</code> (หัวข้อ 2.4)</td>
+</tr>
+<tr>
+<td><code>user_id</code></td>
+<td><code>INT</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>FK → <code>users.id</code> (NO ACTION) เจ้าของ task (หัวข้อ 2.4)</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>DATETIME2(3)</code></td>
+<td>NO</td>
+<td><code>SYSUTCDATETIME()</code></td>
+<td>เวลา UTC ความละเอียดระดับมิลลิวินาที</td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>DATETIME2(3)</code></td>
+<td>NO</td>
+<td><code>SYSUTCDATETIME()</code></td>
+<td>API ตั้งเป็น <code>SYSUTCDATETIME()</code> ทุกครั้งที่ UPDATE</td>
+</tr>
+</tbody></table></div>
+<h3>เหตุผลการออกแบบ</h3>
+<ul>
+<li><strong><code>SYSUTCDATETIME()</code></strong> แทน <code>GETDATE()</code> → ได้เวลา UTC เสมอ ไม่ขึ้นกับ timezone ของเครื่อง server</li>
+<li><strong><code>DATETIME2(3)</code></strong> → ความละเอียดตรงกับ JavaScript <code>Date</code> (มิลลิวินาที) และใช้พื้นที่น้อยกว่า <code>DATETIME2(7)</code></li>
+<li><strong>ตั้งชื่อ constraint เอง</strong> (<code>PK_tasks</code>, <code>DF_tasks_*</code>, <code>CK_tasks_*</code>, <code>FK_tasks_categories</code>) → แก้ไข / ลบภายหลังได้ง่าย และ API ใช้ชื่อเหล่านี้แปลง SQL error เป็น 400 / 409</li>
+<li><strong>CHECK <code>title</code> ไม่ว่าง</strong> → ป้องกันซ้ำอีกชั้นนอกเหนือจาก validation ของ API</li>
+<li><strong>Index <code>(is_completed, created_at DESC)</code></strong> → รองรับ <code>GET /api/tasks?isCompleted=false</code> ที่เรียงตามวันที่สร้างล่าสุด</li>
+<li><strong>สคริปต์รันซ้ำได้</strong> (<code>IF OBJECT_ID ... IS NULL</code>) → เหมาะกับ CI/CD</li>
+<li><strong>นิยามตารางอยู่ในไฟล์เดียว</strong> (<code>004_create_tasks.sql</code>) → อ่านโครงสร้างได้ในที่เดียว เหมาะกับการสร้างฐานข้อมูลใหม่</li>
+</ul>
+<blockquote>
+<p>⚠️ Part 1 ของ <code>004_create_tasks.sql</code> <strong>ข้าม</strong> การสร้างถ้ามีตารางอยู่แล้ว (Part 2 เพิ่มเฉพาะ <code>project_id</code> / <code>user_id</code>) — ฐานข้อมูลที่สร้างจาก <code>_archive/001_create_tasks.sql</code> อย่างเดียวต้องรัน <code>_archive/003</code> → <code>004</code> → <code>005</code> ครั้งเดียวก่อน<br>ต่อไปถ้าต้องแก้ตารางที่มีข้อมูลจริงแล้ว ให้เพิ่มไฟล์ใหม่ (เช่น <code>004_add_xxx.sql</code>) ที่ใช้ <code>IF COL_LENGTH(...) IS NULL ALTER TABLE ...</code> หรือเพิ่มใน Part 2 ของไฟล์ 004</p>
+</blockquote>
+<hr>
+<h2 id="sec-2">2. CREATE TABLE (<code>004_create_tasks.sql</code>)</h2>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-keyword">CREATE TABLE</span> dbo.tasks
+(
+    id           <span class="hljs-type">INT</span>            <span class="hljs-keyword">IDENTITY</span>(<span class="hljs-number">1</span>,<span class="hljs-number">1</span>) <span class="hljs-keyword">NOT NULL</span>,
+    title        NVARCHAR(<span class="hljs-number">200</span>)  <span class="hljs-keyword">NOT NULL</span>,
+    <span class="hljs-comment">-- Optional text (API stores blank as NULL)</span>
+    description  NVARCHAR(<span class="hljs-number">1000</span>) <span class="hljs-keyword">NULL</span>,
+    is_completed BIT            <span class="hljs-keyword">NOT NULL</span>
+        <span class="hljs-keyword">CONSTRAINT</span> DF_tasks_is_completed <span class="hljs-keyword">DEFAULT</span> (<span class="hljs-number">0</span>),
+    <span class="hljs-comment">-- high / medium / low (matches UI colour bar: red / orange / green)</span>
+    priority     <span class="hljs-type">VARCHAR</span>(<span class="hljs-number">10</span>)    <span class="hljs-keyword">NOT NULL</span>
+        <span class="hljs-keyword">CONSTRAINT</span> DF_tasks_priority <span class="hljs-keyword">DEFAULT</span> (<span class="hljs-string">&#x27;medium&#x27;</span>),
+    <span class="hljs-comment">-- Optional calendar date (no time part =&gt; no timezone ambiguity)</span>
+    due_date     <span class="hljs-type">DATE</span>           <span class="hljs-keyword">NULL</span>,
+    <span class="hljs-comment">-- Optional; deleting a category keeps its tasks (set to NULL)</span>
+    category_id  <span class="hljs-type">INT</span>            <span class="hljs-keyword">NULL</span>,
+    <span class="hljs-comment">-- Optional; deleting a project keeps its tasks (set to NULL)</span>
+    project_id   <span class="hljs-type">INT</span>            <span class="hljs-keyword">NULL</span>,
+    <span class="hljs-comment">-- Owner; NULL until sign-in exists. NO ACTION: deactivate users instead of deleting</span>
+    user_id      <span class="hljs-type">INT</span>            <span class="hljs-keyword">NULL</span>,
+    created_at   DATETIME2(<span class="hljs-number">3</span>)   <span class="hljs-keyword">NOT NULL</span>
+        <span class="hljs-keyword">CONSTRAINT</span> DF_tasks_created_at <span class="hljs-keyword">DEFAULT</span> (SYSUTCDATETIME()),
+    <span class="hljs-comment">-- Set by DB on INSERT, set by API on every UPDATE</span>
+    updated_at   DATETIME2(<span class="hljs-number">3</span>)   <span class="hljs-keyword">NOT NULL</span>
+        <span class="hljs-keyword">CONSTRAINT</span> DF_tasks_updated_at <span class="hljs-keyword">DEFAULT</span> (SYSUTCDATETIME()),
+
+    <span class="hljs-keyword">CONSTRAINT</span> PK_tasks <span class="hljs-keyword">PRIMARY KEY</span> CLUSTERED (id),
+    <span class="hljs-comment">-- Defense in depth: API trims title, DB still rejects blank values</span>
+    <span class="hljs-keyword">CONSTRAINT</span> CK_tasks_title_not_blank <span class="hljs-keyword">CHECK</span> (LEN(LTRIM(title)) <span class="hljs-operator">&gt;</span> <span class="hljs-number">0</span>),
+    <span class="hljs-keyword">CONSTRAINT</span> CK_tasks_priority <span class="hljs-keyword">CHECK</span> (priority <span class="hljs-keyword">IN</span> (<span class="hljs-string">&#x27;high&#x27;</span>, <span class="hljs-string">&#x27;medium&#x27;</span>, <span class="hljs-string">&#x27;low&#x27;</span>)),
+    <span class="hljs-keyword">CONSTRAINT</span> FK_tasks_categories <span class="hljs-keyword">FOREIGN KEY</span> (category_id)
+        <span class="hljs-keyword">REFERENCES</span> dbo.categories (id) <span class="hljs-keyword">ON</span> <span class="hljs-keyword">DELETE</span> <span class="hljs-keyword">SET</span> <span class="hljs-keyword">NULL</span>,
+    <span class="hljs-keyword">CONSTRAINT</span> FK_tasks_projects <span class="hljs-keyword">FOREIGN KEY</span> (project_id)
+        <span class="hljs-keyword">REFERENCES</span> dbo.projects (id) <span class="hljs-keyword">ON</span> <span class="hljs-keyword">DELETE</span> <span class="hljs-keyword">SET</span> <span class="hljs-keyword">NULL</span>,
+    <span class="hljs-keyword">CONSTRAINT</span> FK_tasks_users <span class="hljs-keyword">FOREIGN KEY</span> (user_id)
+        <span class="hljs-keyword">REFERENCES</span> dbo.users (id)
+);
+
+<span class="hljs-comment">-- + index: IX_tasks_is_completed_created_at, IX_tasks_category_id, IX_tasks_open_due_date,</span>
+<span class="hljs-comment">--           IX_tasks_project_id, IX_tasks_user_id</span></code></pre></div>
+<p><strong>ตรวจแล้ว:</strong> สร้างจากไฟล์ <code>001</code>–<code>008</code> ใหม่ใน schema ชั่วคราวบน Azure (ใน transaction แล้ว rollback) เทียบกับตาราง <code>dbo</code> ที่สร้างจาก migration เดิม — คอลัมน์ / default / constraint / FK / index <strong>ตรงกันทุกจุด</strong></p>
+<hr>
+<h2 id="sec-2-2">2.2 ตาราง <code>dbo.categories</code> (<code>002_create_categories.sql</code>)</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Null</th>
+<th>Default</th>
+<th>หมายเหตุ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td><code>INT IDENTITY(1,1)</code></td>
+<td>NO</td>
+<td>auto</td>
+<td>Primary Key (<code>PK_categories</code>)</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>NVARCHAR(100)</code></td>
+<td>NO</td>
+<td>–</td>
+<td><code>UQ_categories_name</code> ห้ามซ้ำ (ไม่สนตัวพิมพ์เล็ก/ใหญ่ตาม collation), <code>CK_categories_name_not_blank</code></td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td><code>CHAR(7)</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>สีสำหรับ UI รูปแบบ <code>#RRGGBB</code> (<code>CK_categories_color_hex</code>)</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>DATETIME2(3)</code></td>
+<td>NO</td>
+<td><code>SYSUTCDATETIME()</code></td>
+<td>UTC</td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>DATETIME2(3)</code></td>
+<td>NO</td>
+<td><code>SYSUTCDATETIME()</code></td>
+<td>API ตั้งใหม่ทุกครั้งที่ UPDATE</td>
+</tr>
+</tbody></table></div>
+<h2 id="sec-2-3">2.3 คอลัมน์ <code>priority</code>, <code>due_date</code>, <code>category_id</code> และ index ของ <code>dbo.tasks</code></h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Null</th>
+<th>Default</th>
+<th>หมายเหตุ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>priority</code></td>
+<td><code>VARCHAR(10)</code></td>
+<td>NO</td>
+<td><code>&#39;medium&#39;</code></td>
+<td><code>CK_tasks_priority</code>: <code>high</code> / <code>medium</code> / <code>low</code> ตรงกับแถบสีใน UI (แดง/ส้ม/เขียว)</td>
+</tr>
+<tr>
+<td><code>due_date</code></td>
+<td><code>DATE</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td>วันครบกำหนด (เก็บเฉพาะวัน ไม่มีเวลา → ไม่มีปัญหา timezone)</td>
+</tr>
+<tr>
+<td><code>category_id</code></td>
+<td><code>INT</code></td>
+<td>YES</td>
+<td><code>NULL</code></td>
+<td><code>FK_tasks_categories</code> → <code>categories.id</code>, <code>ON DELETE SET NULL</code></td>
+</tr>
+</tbody></table></div>
+<p><strong>Index เพิ่มเติม</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>Index</th>
+<th>คอลัมน์</th>
+<th>ใช้กับ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>IX_tasks_category_id</code></td>
+<td><code>(category_id, is_completed, created_at DESC)</code> INCLUDE <code>(title, priority, due_date)</code></td>
+<td>ดู task ตามหมวด + ทำให้ตรวจ FK ตอนลบ category เร็ว</td>
+</tr>
+<tr>
+<td><code>IX_tasks_open_due_date</code></td>
+<td><code>(due_date)</code> INCLUDE <code>(title, priority, category_id)</code> <strong>filtered</strong> <code>WHERE is_completed = 0 AND due_date IS NOT NULL</code></td>
+<td>หา task ที่ยังไม่เสร็จและใกล้ครบกำหนด / เลยกำหนด — index เล็กเพราะเก็บเฉพาะแถวที่ต้องใช้</td>
+</tr>
+</tbody></table></div>
+<figure class="scene" data-scene="index" aria-label="แอนิเมชันแสดงตรวจแถวใน tasks ทีละแถว แถวที่ยังไม่เสร็จและมี due_date เท่านั้นถูกเก็บใน filtered index โดยเรียงตามวันครบกำหนด" style="margin-inline:0"><header><p class="scene-tag">MOTION 3</p><h4>Filtered index: IX_tasks_open_due_date</h4></header><div class="stage"><div class="idx-stage"><div><h5>dbo.tasks (ตัวอย่าง 6 แถว)</h5><div class="idx-row" data-id="1" data-pass="1" data-chip="1 · 2026-11-20" data-note="แถว 1: ยังไม่เสร็จและมี due_date จึงอยู่ใน index"><b>1</b><span class="idx-flags">is_completed = 0</span><span>2026-11-20</span><i>✓</i></div><div class="idx-row" data-id="2" data-pass="0" data-chip="2 · NULL" data-note="แถว 2: due_date เป็น NULL จึงไม่อยู่ใน index"><b>2</b><span class="idx-flags">is_completed = 0</span><span>NULL</span><i>✕</i></div><div class="idx-row" data-id="3" data-pass="0" data-chip="3 · 2026-11-10" data-note="แถว 3: ทำเสร็จแล้ว จึงไม่อยู่ใน index"><b>3</b><span class="idx-flags">is_completed = 1</span><span>2026-11-10</span><i>✕</i></div><div class="idx-row" data-id="4" data-pass="1" data-chip="4 · 2026-11-08" data-note="แถว 4: ผ่าน filter และถูกเรียงตาม due_date"><b>4</b><span class="idx-flags">is_completed = 0</span><span>2026-11-08</span><i>✓</i></div><div class="idx-row" data-id="5" data-pass="0" data-chip="5 · NULL" data-note="แถว 5: ไม่ผ่าน filter ทั้งสองเงื่อนไข"><b>5</b><span class="idx-flags">is_completed = 1</span><span>NULL</span><i>✕</i></div><div class="idx-row" data-id="6" data-pass="1" data-chip="6 · 2026-12-01" data-note="แถว 6: ผ่าน filter และถูกเรียงตาม due_date"><b>6</b><span class="idx-flags">is_completed = 0</span><span>2026-12-01</span><i>✓</i></div></div><div><h5>IX_tasks_open_due_date</h5><div class="idx-slot" data-id="4">2026-11-08<span class="idx-slot-task"> · task 4</span></div><div class="idx-slot" data-id="1">2026-11-20<span class="idx-slot-task"> · task 1</span></div><div class="idx-slot" data-id="6">2026-12-01<span class="idx-slot-task"> · task 6</span></div><div class="idx-summary"><span class="st st-2">เก็บ 3 จาก 6 แถว</span></div></div><div class="idx-chip"></div></div><p class="caption"></p></div><div class="controls"><button type="button" class="ctl-toggle"></button><input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน"></div></figure><h3>เหตุผลการออกแบบ</h3>
+<ul>
+<li><strong><code>priority</code> เป็น <code>VARCHAR</code> + CHECK</strong> แทนตารางแยกหรือตัวเลข → อ่านค่าตรง ๆ ได้ทั้งใน DB และ JSON, มีแค่ 3 ค่าที่ไม่เปลี่ยนบ่อย; ถ้าต้องเรียงตามความสำคัญใช้ <code>ORDER BY CASE priority WHEN &#39;high&#39; THEN 1 WHEN &#39;medium&#39; THEN 2 ELSE 3 END</code></li>
+<li><strong><code>due_date</code> เป็น <code>DATE</code></strong> → requirement คือ &quot;วันครบกำหนด&quot; ถ้าอนาคตต้องการเวลาด้วยให้เพิ่มไฟล์ migration ใหม่เปลี่ยนเป็น <code>DATETIME2(3)</code> (UTC)</li>
+<li><strong><code>ON DELETE SET NULL</code></strong> → ลบหมวดผิดก็ไม่ทำให้งานของผู้ใช้หาย</li>
+<li><strong>ตาราง <code>categories</code> ยังไม่มี <code>user_id</code></strong> → เมื่อทำระบบหลายผู้ใช้ (หัวข้อ 5) ต้องเพิ่ม <code>user_id</code> ให้ <code>categories</code> ด้วย และเปลี่ยน UNIQUE เป็น <code>(user_id, name)</code></li>
+</ul>
+<h3>ตัวอย่าง Query</h3>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-comment">-- task ที่ยังไม่เสร็จและเลยกำหนดแล้ว (ใช้ IX_tasks_open_due_date)</span>
+<span class="hljs-keyword">SELECT</span> id, title, priority, due_date
+<span class="hljs-keyword">FROM</span> dbo.tasks
+<span class="hljs-keyword">WHERE</span> is_completed <span class="hljs-operator">=</span> <span class="hljs-number">0</span> <span class="hljs-keyword">AND</span> due_date <span class="hljs-keyword">IS</span> <span class="hljs-keyword">NOT NULL</span>
+  <span class="hljs-keyword">AND</span> due_date <span class="hljs-operator">&lt;</span> <span class="hljs-built_in">CAST</span>(SYSUTCDATETIME() <span class="hljs-keyword">AS</span> <span class="hljs-type">DATE</span>)
+<span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> due_date;
+
+<span class="hljs-comment">-- จำนวน task ต่อหมวด (รวม task ที่ไม่มีหมวด)</span>
+<span class="hljs-keyword">SELECT</span> ISNULL(c.name, N<span class="hljs-string">&#x27;(ไม่มีหมวด)&#x27;</span>) <span class="hljs-keyword">AS</span> category,
+       <span class="hljs-built_in">COUNT</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">AS</span> total,
+       <span class="hljs-built_in">SUM</span>(<span class="hljs-keyword">CASE</span> <span class="hljs-keyword">WHEN</span> t.is_completed <span class="hljs-operator">=</span> <span class="hljs-number">0</span> <span class="hljs-keyword">THEN</span> <span class="hljs-number">1</span> <span class="hljs-keyword">ELSE</span> <span class="hljs-number">0</span> <span class="hljs-keyword">END</span>) <span class="hljs-keyword">AS</span> open_tasks
+<span class="hljs-keyword">FROM</span> dbo.tasks <span class="hljs-keyword">AS</span> t
+<span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> dbo.categories <span class="hljs-keyword">AS</span> c <span class="hljs-keyword">ON</span> c.id <span class="hljs-operator">=</span> t.category_id
+<span class="hljs-keyword">GROUP</span> <span class="hljs-keyword">BY</span> c.name;</code></pre></div>
+<blockquote>
+<p>⚠️ &quot;วันนี้&quot; ใน query ข้างบนคือวันตามเวลา UTC — ถ้าผู้ใช้อยู่ไทย (UTC+7) ให้ API ส่งวันที่ปัจจุบันของผู้ใช้เป็น parameter แทน</p>
+</blockquote>
+<p><strong>ทดสอบแล้วบน Azure SQL (<code>db_smart_todo</code>)</strong>: priority ผิดค่า / <code>category_id</code> ที่ไม่มีอยู่ / สีผิดรูปแบบ / ชื่อหมวดซ้ำหรือว่าง ถูกปฏิเสธทั้งหมด; ลบ category แล้ว task ยังอยู่และ <code>category_id = NULL</code>; รัน <code>npm run db:migrate</code> ซ้ำได้โดยข้อมูลไม่ซ้ำ</p>
+<hr>
+<h2 id="sec-2-4">2.4 ตารางเพิ่มเติม: users, projects, tags, task_tags, checklist_items, reminders</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>ตาราง</th>
+<th>ใช้ทำอะไร</th>
+<th>จุดสำคัญ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>users</code> (001)</td>
+<td>เจ้าของข้อมูล</td>
+<td><code>email</code> UNIQUE + CHECK รูปแบบ, <code>display_name</code> ห้ามว่าง, <code>is_active</code> สำหรับ soft delete; <strong>ไม่มีคอลัมน์รหัสผ่าน</strong> (วางแผนใช้ Microsoft Entra ID / ผู้ให้บริการ login ภายนอก)</td>
+</tr>
+<tr>
+<td><code>projects</code> (003)</td>
+<td>กลุ่มงานที่มีเป้าหมาย/จบได้ เช่น &quot;Smart Todo App&quot;</td>
+<td>ต่างจาก category (ประเภทงาน) — task มีได้ทั้งคู่; ชื่อห้ามซ้ำ<strong>ต่อ user</strong> (<code>UQ_projects_user_name</code>); <code>is_archived</code> ซ่อนโปรเจกต์ที่จบแล้ว</td>
+</tr>
+<tr>
+<td><code>tags</code> (005)</td>
+<td>ป้ายกำกับอิสระ 1 task มีได้หลาย tag</td>
+<td>ชื่อห้ามซ้ำต่อ user (<code>UQ_tags_user_name</code>)</td>
+</tr>
+<tr>
+<td><code>task_tags</code> (006)</td>
+<td>ตารางเชื่อม many-to-many</td>
+<td>PK <code>(task_id, tag_id)</code> กันผูกซ้ำ; index <code>(tag_id, task_id)</code> สำหรับ &quot;task ที่มี tag นี้&quot;</td>
+</tr>
+<tr>
+<td><code>checklist_items</code> (007)</td>
+<td>ขั้นตอนย่อยใน task</td>
+<td><code>sort_order</code> ≥ 0 เรียงลำดับ; index <code>(task_id, sort_order, id)</code></td>
+</tr>
+<tr>
+<td><code>reminders</code> (008)</td>
+<td>แจ้งเตือน task ตามเวลา</td>
+<td><code>remind_at</code> เป็น <strong>UTC</strong> (08:00 ไทย = 01:00 UTC); CHECK ให้ <code>sent_at</code> มีค่าเมื่อ <code>is_sent = 1</code> เท่านั้น; filtered index <code>IX_reminders_pending</code> (<code>WHERE is_sent = 0</code>) สำหรับ background job</td>
+</tr>
+</tbody></table></div>
+<p><strong><code>tasks</code> เพิ่ม</strong> <code>project_id</code> (FK → projects, <code>SET NULL</code>) และ <code>user_id</code> (FK → users, <code>NO ACTION</code>) พร้อม index <code>IX_tasks_project_id</code>, <code>IX_tasks_user_id</code><br>— ไฟล์ <code>004_create_tasks.sql</code> ยังเป็นนิยามตาราง tasks ไฟล์เดียว: Part 1 สร้างตารางครบบนฐานข้อมูลใหม่, Part 2 เพิ่ม 2 คอลัมน์นี้ให้ตารางที่มีอยู่แล้ว (<code>IF COL_LENGTH ... IS NULL</code>)</p>
+<h3>เหตุผลการออกแบบ</h3>
+<ul>
+<li><strong><code>user_id</code> เป็น <code>NULL</code> ได้</strong> → API ปัจจุบันยังไม่มี login จึงยังสร้าง task ได้ตามเดิม; เมื่อมี login ค่อยเพิ่ม migration เปลี่ยนเป็น <code>NOT NULL</code> (ดูหัวข้อ 5)</li>
+<li><strong>FK ไปที่ <code>users</code> เป็น <code>NO ACTION</code></strong> → SQL Server ไม่อนุญาตให้มี cascade หลายเส้นทางมาที่ตารางเดียวกัน (เช่น users→tasks→task_tags และ users→tags→task_tags = error 1785) และการลบ user ทีเดียวแล้วข้อมูลหายหมดเสี่ยงเกินไป</li>
+<li><strong><code>UNIQUE (user_id, name)</code></strong> → ผู้ใช้ต่างคนตั้งชื่อ project / tag ซ้ำกันได้ (SQL Server นับ <code>NULL</code> เป็นค่าเดียวกันใน UNIQUE จึงกันชื่อซ้ำของข้อมูลที่ยังไม่มีเจ้าของด้วย)</li>
+<li><strong><code>reminders</code> แยกตาราง</strong> แทนคอลัมน์ใน tasks → 1 task เตือนได้หลายครั้ง และ job ค้นหาเฉพาะที่ยังไม่ส่งได้เร็ว</li>
+<li><strong><code>categories</code> ยังไม่มี <code>user_id</code></strong> → ตอนนี้ใช้ร่วมกันทุกคน (API <code>/api/categories</code> ทำงานเหมือนเดิม)</li>
+</ul>
+<h3>ตัวอย่าง Query</h3>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-comment">-- task ของ user พร้อม tag ทั้งหมด (คั่นด้วย comma)</span>
+<span class="hljs-keyword">SELECT</span> t.id, t.title,
+       (<span class="hljs-keyword">SELECT</span> STRING_AGG(g.name, N<span class="hljs-string">&#x27;, &#x27;</span>) <span class="hljs-keyword">FROM</span> dbo.task_tags tt <span class="hljs-keyword">JOIN</span> dbo.tags g <span class="hljs-keyword">ON</span> g.id <span class="hljs-operator">=</span> tt.tag_id
+         <span class="hljs-keyword">WHERE</span> tt.task_id <span class="hljs-operator">=</span> t.id) <span class="hljs-keyword">AS</span> tags
+<span class="hljs-keyword">FROM</span> dbo.tasks t
+<span class="hljs-keyword">WHERE</span> t.user_id <span class="hljs-operator">=</span> <span class="hljs-variable">@userId</span>;
+
+<span class="hljs-comment">-- ความคืบหน้า checklist ของแต่ละ task</span>
+<span class="hljs-keyword">SELECT</span> task_id, <span class="hljs-built_in">SUM</span>(<span class="hljs-built_in">CAST</span>(is_completed <span class="hljs-keyword">AS</span> <span class="hljs-type">INT</span>)) <span class="hljs-keyword">AS</span> done, <span class="hljs-built_in">COUNT</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">AS</span> total
+<span class="hljs-keyword">FROM</span> dbo.checklist_items
+<span class="hljs-keyword">GROUP</span> <span class="hljs-keyword">BY</span> task_id;
+
+<span class="hljs-comment">-- background job: แจ้งเตือนที่ถึงเวลาแล้วและยังไม่ส่ง (ใช้ IX_reminders_pending)</span>
+<span class="hljs-keyword">SELECT</span> r.id, r.task_id, r.remind_at
+<span class="hljs-keyword">FROM</span> dbo.reminders r
+<span class="hljs-keyword">WHERE</span> r.is_sent <span class="hljs-operator">=</span> <span class="hljs-number">0</span> <span class="hljs-keyword">AND</span> r.remind_at <span class="hljs-operator">&lt;=</span> SYSUTCDATETIME();</code></pre></div>
+<p><strong>ทดสอบแล้วบน Azure SQL</strong> (ใน transaction แล้ว rollback): email ซ้ำ (ต่างตัวพิมพ์) / email ผิดรูปแบบ / ชื่อ project ซ้ำใน user เดียวกัน / ผูก tag ซ้ำ / checklist ว่าง / reminder <code>is_sent=1</code> ไม่มี <code>sent_at</code> → ถูกปฏิเสธ; ชื่อ tag เดียวกันต่าง user → ได้; ลบ user ที่มีข้อมูล → ถูกปฏิเสธ; ลบ project → task อยู่ครบ <code>project_id = NULL</code>; ลบ tag → ลบแค่การผูก; ลบ task → checklist / reminders / การผูก tag หายตาม<br>สร้างใหม่จาก 001–008 ใน schema ชั่วคราว เทียบกับ <code>dbo</code> ที่อัปเกรดจริง → <strong>ตรงกันทุกจุด</strong></p>
+<hr>
+<h2 id="sec-3">3. ตัวอย่าง INSERT 3 แถว</h2>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-comment">-- 1) ใช้ค่า default ทั้งหมด (is_completed = 0, created_at = เวลาปัจจุบันแบบ UTC)</span>
+<span class="hljs-keyword">INSERT INTO</span> dbo.tasks (title)
+<span class="hljs-keyword">VALUES</span> (N<span class="hljs-string">&#x27;เขียนรายงานประจำสัปดาห์&#x27;</span>);
+
+<span class="hljs-comment">-- 2) task ที่ทำเสร็จแล้ว</span>
+<span class="hljs-keyword">INSERT INTO</span> dbo.tasks (title, is_completed)
+<span class="hljs-keyword">VALUES</span> (N<span class="hljs-string">&#x27;Set up SQL Server on Docker&#x27;</span>, <span class="hljs-number">1</span>);
+
+<span class="hljs-comment">-- 3) ระบุ created_at เอง (ต้องเป็นเวลา UTC)</span>
+<span class="hljs-keyword">INSERT INTO</span> dbo.tasks (title, is_completed, created_at)
+<span class="hljs-keyword">VALUES</span> (N<span class="hljs-string">&#x27;Review Express API contract&#x27;</span>, <span class="hljs-number">0</span>, <span class="hljs-string">&#x27;2026-11-01T02:30:00.000&#x27;</span>);</code></pre></div>
+<blockquote>
+<p>ต้องใส่ prefix <strong><code>N&#39;...&#39;</code></strong> ทุกครั้งที่เป็นข้อความภาษาไทย ไม่เช่นนั้นจะถูกบันทึกเป็น <code>???</code><br>ใน API ให้ใช้ <code>OUTPUT INSERTED.*</code> เพื่อได้แถวที่สร้างกลับมาในคำสั่งเดียว (ไม่ต้อง SELECT ซ้ำ)</p>
+</blockquote>
+<figure class="scene" data-scene="prefix" aria-label="แอนิเมชันเปรียบเทียบ INSERT ที่ใช้ N'...' ซึ่งบันทึกภาษาไทยครบ กับ INSERT ที่ไม่ใส่ N ซึ่งถูกบันทึกเป็นเครื่องหมายคำถาม" style="margin-inline:0"><header><p class="scene-tag">MOTION 4</p><h4>ต้องใส่ N นำหน้าข้อความภาษาไทย</h4></header><div class="stage"><div class="lane lane-good"><code>INSERT INTO dbo.tasks (title) VALUES (N'เขียนรายงานประจำสัปดาห์');</code><div class="lane-result"><span class="lane-out"></span><span class="st st-2">บันทึกถูกต้อง</span></div></div><div class="lane lane-bad"><code>INSERT INTO dbo.tasks (title) VALUES ('เขียนรายงานประจำสัปดาห์');</code><div class="lane-result"><span class="lane-out"></span><span class="st st-5">ข้อความเสียหาย</span></div></div><p class="caption"></p></div><div class="controls"><button type="button" class="ctl-toggle"></button><input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน"></div></figure><p><strong>ผลลัพธ์ที่คาดหวัง</strong></p>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>id</th>
+<th>title</th>
+<th>is_completed</th>
+<th>created_at</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>เขียนรายงานประจำสัปดาห์</td>
+<td>0</td>
+<td>2026-11-03 09:00:00.000</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Set up SQL Server on Docker</td>
+<td>1</td>
+<td>2026-11-03 09:00:00.010</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Review Express API contract</td>
+<td>0</td>
+<td>2026-11-01 02:30:00.000</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-4">4. การแมประหว่าง DB ⇄ API JSON</h2>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>SQL Server (snake_case)</th>
+<th>API JSON (camelCase)</th>
+<th>การแปลง</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td><code>id</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td><code>title</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>is_completed</code></td>
+<td><code>isCompleted</code></td>
+<td><code>BIT</code> → <code>boolean</code> (driver <code>mssql</code> แปลงให้)</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>createdAt</code></td>
+<td><code>DATETIME2</code> → ISO string (<code>toISOString()</code>)</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>description</code></td>
+<td><code>NULL</code> → <code>null</code></td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>updatedAt</code></td>
+<td><code>DATETIME2</code> → ISO string (<code>toISOString()</code>)</td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td><code>priority</code></td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>due_date</code></td>
+<td><code>dueDate</code></td>
+<td><code>DATE</code> → <code>&quot;YYYY-MM-DD&quot;</code> (<code>toISOString().slice(0, 10)</code>); รับเข้าแปลงเป็น <code>Date</code> เวลา 00:00 UTC</td>
+</tr>
+<tr>
+<td><code>category_id</code></td>
+<td><code>categoryId</code></td>
+<td><code>NULL</code> → <code>null</code></td>
+</tr>
+<tr>
+<td><code>categories.*</code></td>
+<td><code>Category</code></td>
+<td><code>id</code>, <code>name</code>, <code>color</code>, <code>createdAt</code>, <code>updatedAt</code> (<code>mapRowToCategory</code>)</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>ไลบรารี <code>mssql</code> ตั้งค่า <code>options.useUTC = true</code> เป็นค่าเริ่มต้น → ค่า <code>DATETIME2</code> / <code>DATE</code> ถูกตีความเป็น UTC ถูกต้อง ไม่ควรปิด (ถ้าปิด <code>dueDate</code> อาจเลื่อนไป 1 วัน)<br>แนะนำทำการแปลงใน repository layer ที่เดียว (ฟังก์ชัน <code>mapRowToTask</code>, <code>mapRowToCategory</code>) เพื่อไม่ให้ชื่อ snake_case หลุดออกไปถึง controller</p>
+</blockquote>
+<hr>
+<h2 id="sec-5">5. การเพิ่ม <code>user_id</code> ในอนาคต (รองรับหลายผู้ใช้)</h2>
+<blockquote>
+<p><strong>สถานะ (2026-11-04):</strong> ตาราง <code>users</code> และคอลัมน์ <code>user_id</code> (แบบ <code>NULL</code> ได้) ใน <code>tasks</code> / <code>projects</code> / <code>tags</code> สร้างแล้ว (หัวข้อ 2.4) — ขั้นตอนด้านล่างที่ยังเหลือคือ backfill, เปลี่ยนเป็น <code>NOT NULL</code>, เพิ่ม <code>user_id</code> ให้ <code>categories</code> และแก้ API ให้กรองด้วย <code>user_id</code> จาก token</p>
+</blockquote>
+<figure class="scene" data-scene="owner" aria-label="แอนิเมชันแสดงขั้นตอนที่เหลือ ได้แก่ backfill, เปลี่ยนเป็น NOT NULL, เพิ่ม user_id ให้ categories และกรองทุก query ด้วย user_id จาก token" style="margin-inline:0"><header><p class="scene-tag">MOTION 5</p><h4>งานที่เหลือของ user_id เมื่อระบบมี login</h4></header><div class="stage"><ol class="own-steps"><li class="own-step">1. Backfill</li><li class="own-step">2. NOT NULL</li><li class="own-step">3. categories.user_id</li><li class="own-step">4. กรองด้วย token</li></ol><table class="own-table"><thead><tr><th>tasks.id</th><th>title</th><th>user_id <span class="own-type">INT NULL</span></th></tr></thead><tbody><tr><td>1</td><td>เขียนรายงาน</td><td class="own-cell"><span class="old">NULL</span><span class="new">1</span></td></tr><tr><td>2</td><td>Set up SQL Server</td><td class="own-cell"><span class="old">NULL</span><span class="new">1</span></td></tr><tr><td>3</td><td>Review API</td><td class="own-cell"><span class="old">NULL</span><span class="new">1</span></td></tr></tbody></table><code class="own-query">UPDATE dbo.tasks SET ... WHERE id = @id AND user_id = @userId;</code><div class="own-denied"><span class="st st-4">task ของผู้อื่น → 404 TASK_NOT_FOUND</span></div><p class="caption"></p></div><div class="controls"><button type="button" class="ctl-toggle"></button><input type="range" class="ctl-range" min="0" max="1000" value="0" aria-label="เลื่อนตำแหน่งอนิเมชัน"></div></figure><p>เมื่อระบบมี login แต่ละ task ต้องเป็นของผู้ใช้คนใดคนหนึ่ง ควรทำเป็น <strong>migration ใหม่</strong> (ไม่แก้ไฟล์ 001 เดิม) เพราะฐานข้อมูลจริงอาจมีข้อมูลอยู่แล้ว</p>
+<h3 id="sec-5-1">5.1 ขั้นตอน Migration (<code>004_add_user_id_to_tasks.sql</code>)</h3>
+<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-comment">-- Step 1: สร้างตาราง users (ถ้ายังไม่มี)</span>
+<span class="hljs-keyword">CREATE TABLE</span> dbo.users
+(
+    id         <span class="hljs-type">INT</span>            <span class="hljs-keyword">IDENTITY</span>(<span class="hljs-number">1</span>,<span class="hljs-number">1</span>) <span class="hljs-keyword">NOT NULL</span>,
+    email      NVARCHAR(<span class="hljs-number">254</span>)  <span class="hljs-keyword">NOT NULL</span>,
+    created_at DATETIME2(<span class="hljs-number">3</span>)   <span class="hljs-keyword">NOT NULL</span>
+        <span class="hljs-keyword">CONSTRAINT</span> DF_users_created_at <span class="hljs-keyword">DEFAULT</span> (SYSUTCDATETIME()),
+    <span class="hljs-keyword">CONSTRAINT</span> PK_users <span class="hljs-keyword">PRIMARY KEY</span> CLUSTERED (id),
+    <span class="hljs-keyword">CONSTRAINT</span> UQ_users_email <span class="hljs-keyword">UNIQUE</span> (email)
+);
+GO
+
+<span class="hljs-comment">-- Step 2: เพิ่มคอลัมน์แบบ NULL ก่อน (ตารางที่มีข้อมูลอยู่แล้วจะเพิ่ม NOT NULL ทันทีไม่ได้)</span>
+<span class="hljs-keyword">ALTER TABLE</span> dbo.tasks <span class="hljs-keyword">ADD</span> user_id <span class="hljs-type">INT</span> <span class="hljs-keyword">NULL</span>;
+GO
+
+<span class="hljs-comment">-- Step 3: Backfill — ย้าย task เดิมทั้งหมดให้เป็นของผู้ใช้ตั้งต้น</span>
+<span class="hljs-keyword">INSERT INTO</span> dbo.users (email) <span class="hljs-keyword">VALUES</span> (N<span class="hljs-string">&#x27;legacy-owner@example.local&#x27;</span>);
+<span class="hljs-keyword">UPDATE</span> dbo.tasks
+<span class="hljs-keyword">SET</span> user_id <span class="hljs-operator">=</span> (<span class="hljs-keyword">SELECT</span> id <span class="hljs-keyword">FROM</span> dbo.users <span class="hljs-keyword">WHERE</span> email <span class="hljs-operator">=</span> N<span class="hljs-string">&#x27;legacy-owner@example.local&#x27;</span>)
+<span class="hljs-keyword">WHERE</span> user_id <span class="hljs-keyword">IS</span> <span class="hljs-keyword">NULL</span>;
+GO
+
+<span class="hljs-comment">-- Step 4: บังคับ NOT NULL เมื่อทุกแถวมีค่าแล้ว</span>
+<span class="hljs-keyword">ALTER TABLE</span> dbo.tasks <span class="hljs-keyword">ALTER</span> <span class="hljs-keyword">COLUMN</span> user_id <span class="hljs-type">INT</span> <span class="hljs-keyword">NOT NULL</span>;
+GO
+
+<span class="hljs-comment">-- Step 5: Foreign Key — ลบ user แล้ว task ของเขาถูกลบตาม</span>
+<span class="hljs-keyword">ALTER TABLE</span> dbo.tasks
+    <span class="hljs-keyword">ADD CONSTRAINT</span> FK_tasks_users
+    <span class="hljs-keyword">FOREIGN KEY</span> (user_id) <span class="hljs-keyword">REFERENCES</span> dbo.users (id)
+    <span class="hljs-keyword">ON</span> <span class="hljs-keyword">DELETE</span> CASCADE;
+GO
+
+<span class="hljs-comment">-- Step 6: ปรับ index ให้ขึ้นต้นด้วย user_id (ทุก query จะกรองด้วย user_id เสมอ)</span>
+<span class="hljs-keyword">DROP</span> INDEX IX_tasks_is_completed_created_at <span class="hljs-keyword">ON</span> dbo.tasks;
+<span class="hljs-keyword">CREATE</span> NONCLUSTERED INDEX IX_tasks_user_is_completed_created_at
+    <span class="hljs-keyword">ON</span> dbo.tasks (user_id, is_completed, created_at <span class="hljs-keyword">DESC</span>)
+    INCLUDE (title);
+GO</code></pre></div>
+<h3 id="sec-5-2">5.2 ข้อควรพิจารณา</h3>
+<div class="table-wrap" tabindex="0"><table>
+<thead>
+<tr>
+<th>หัวข้อ</th>
+<th>คำแนะนำ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>ชนิดข้อมูล</strong></td>
+<td><code>user_id</code> ต้องเป็นชนิดเดียวกับ <code>users.id</code> — ถ้าใช้ระบบยืนยันตัวตนภายนอก (เช่น Azure AD / Auth0) ที่ id เป็น GUID ให้ใช้ <code>UNIQUEIDENTIFIER</code> หรือ <code>NVARCHAR(128)</code> แทน <code>INT</code></td>
+</tr>
+<tr>
+<td><strong>ON DELETE</strong></td>
+<td><code>CASCADE</code> = ลบ user แล้ว task หายด้วย; ถ้าต้องเก็บประวัติให้ใช้ <code>NO ACTION</code> แล้วทำ soft delete user แทน</td>
+</tr>
+<tr>
+<td><strong>ทำใน transaction</strong></td>
+<td>ควรครอบ Step 2–6 ด้วย <code>BEGIN TRAN ... COMMIT</code> และทดสอบบนฐานข้อมูล staging ก่อน production</td>
+</tr>
+<tr>
+<td><strong>Downtime</strong></td>
+<td>ตารางใหญ่มาก: backfill เป็นชุด ๆ (<code>UPDATE TOP (5000) ...</code> วนลูป) เพื่อไม่ให้ lock ตารางนาน</td>
+</tr>
+</tbody></table></div>
+<h3 id="sec-5-3">5.3 ผลกระทบต่อ API Contract</h3>
+<ul>
+<li><strong>ไม่เพิ่ม <code>userId</code> ใน request body</strong> — server อ่าน <code>user_id</code> จาก token ที่ยืนยันตัวตนแล้ว (เช่น JWT) เท่านั้น ป้องกันการปลอมเป็นผู้ใช้อื่น (กฎ &quot;ห้ามส่งฟิลด์ที่ไม่รู้จัก&quot; ใน API_DESIGN.md รองรับอยู่แล้ว)</li>
+<li><strong>ทุก query ต้องมี <code>WHERE user_id = @userId</code></strong> รวมถึง UPDATE และ DELETE เช่น<div class="code"><span class="lang">sql</span><pre tabindex="0"><code><span class="hljs-keyword">UPDATE</span> dbo.tasks
+<span class="hljs-keyword">SET</span> title <span class="hljs-operator">=</span> <span class="hljs-variable">@title</span>, description <span class="hljs-operator">=</span> <span class="hljs-variable">@description</span>,
+    is_completed <span class="hljs-operator">=</span> <span class="hljs-variable">@isCompleted</span>, updated_at <span class="hljs-operator">=</span> SYSUTCDATETIME()
+OUTPUT INSERTED.<span class="hljs-operator">*</span>
+<span class="hljs-keyword">WHERE</span> id <span class="hljs-operator">=</span> <span class="hljs-variable">@id</span> <span class="hljs-keyword">AND</span> user_id <span class="hljs-operator">=</span> <span class="hljs-variable">@userId</span>;</code></pre></div>
+</li>
+<li><strong>task ของผู้อื่นให้ตอบ <code>404 TASK_NOT_FOUND</code></strong> (ไม่ใช่ <code>403</code>) เพื่อไม่เปิดเผยว่า id นั้นมีอยู่จริง</li>
+<li>เพิ่ม status <code>401 UNAUTHORIZED</code> ให้ทุก endpoint เมื่อไม่มี token หรือ token ไม่ถูกต้อง</li>
+</ul>
+
+</main>
+</div>
+<footer>สร้างจาก DB_SCHEMA.md</footer>
+<script>
+(() => {
+                      
+                     
+                            
+                    
+   
+                    
+                                 
+   
+                                                     
+                           
+                  
+                   
+                   
+                  
+   
+                          
+               
+                   
+                       
+                
+                  
+                       
+                     
+                              
+                                    
+                      
+   
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v        , a = 0, b = 1)         => Math.min(b, Math.max(a, v));
+  const ease = (p        )         => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+  const seg = (t        , a        , b        )         => ease(clamp((t - a) / (b - a)));
+  const all =                                  (root            , selector        )      =>
+    Array.from(root.querySelectorAll   (selector));
+  const one =                                  (root            , selector        )    => {
+    const el = root.querySelector   (selector);
+    if (!el) throw new Error(`Missing element: ${selector}`);
+    return el;
+  };
+
+  /** Seekable player: every frame is a pure function of time, so scrubbing and pausing are trivial. */
+  function createPlayer(root             , initial          )         {
+    const toggle = one                   (root, '.ctl-toggle');
+    const range = one                  (root, '.ctl-range');
+    let def = initial;
+    let t = 0;
+    let playing = !reduced;
+    let visible = false;
+    let scheduled = false;
+    let last = 0;
+
+    const draw = ()       => {
+      def.render(t);
+      range.value = String(Math.round((t / def.duration) * 1000));
+    };
+    const syncToggle = ()       => {
+      toggle.textContent = playing ? '❚❚ หยุด' : '▶ เล่น';
+      toggle.setAttribute('aria-pressed', String(playing));
+    };
+    const tick = (now        )       => {
+      scheduled = false;
+      if (!playing || !visible) return;
+      t += Math.min(now - last, 100);
+      last = now;
+      if (t >= def.duration) t = 0;
+      draw();
+      schedule();
+    };
+    function schedule()       {
+      if (scheduled || !playing || !visible) return;
+      scheduled = true;
+      requestAnimationFrame(tick);
+    }
+    const start = ()       => {
+      last = performance.now();
+      schedule();
+    };
+
+    toggle.addEventListener('click', () => {
+      playing = !playing;
+      if (playing && t >= def.duration - 1) t = 0;
+      syncToggle();
+      start();
+    });
+    range.addEventListener('input', () => {
+      playing = false;
+      t = (Number(range.value) / 1000) * (def.duration - 1);
+      syncToggle();
+      draw();
+    });
+
+    new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      start();
+    }, { threshold: 0.1 }).observe(root);
+
+    new ResizeObserver(() => {
+      def.layout?.();
+      draw();
+    }).observe(one(root, '.stage'));
+
+    const reset = ()       => {
+      def.layout?.();
+      t = reduced ? def.duration - 1 : 0;
+      draw();
+    };
+    syncToggle();
+    reset();
+
+    return {
+      replace(next) {
+        def = next;
+        reset();
+        start();
+      },
+    };
+  }
+
+  /* ---------- Scene 1: ER diagram grows in migration order ---------- */
+
+                                                  
+                  
+                 
+                   
+                   
+               
+                 
+                 
+                                               
+                 
+                     
+   
+
+  const EDGES         = [
+    { from: 'users', fromSide: 'bottom', fromAt: 0.5, to: 'projects', toSide: 'top', toAt: 0.5, rule: 'no-action', step: 2 },
+    { from: 'users', fromSide: 'right', fromAt: 0.72, to: 'tasks', toSide: 'left', toAt: 0.2, rule: 'no-action', step: 3 },
+    { from: 'categories', fromSide: 'bottom', fromAt: 0.5, to: 'tasks', toSide: 'top', toAt: 0.5, rule: 'set-null', step: 3 },
+    { from: 'projects', fromSide: 'right', fromAt: 0.6, to: 'tasks', toSide: 'left', toAt: 0.6, rule: 'set-null', step: 3 },
+    { from: 'users', fromSide: 'left', fromAt: 0.35, to: 'tags', toSide: 'left', toAt: 0.5, rule: 'no-action', step: 4, around: true },
+    { from: 'tasks', fromSide: 'bottom', fromAt: 0.5, to: 'task_tags', toSide: 'top', toAt: 0.5, rule: 'cascade', step: 5 },
+    { from: 'tags', fromSide: 'right', fromAt: 0.5, to: 'task_tags', toSide: 'left', toAt: 0.5, rule: 'cascade', step: 5 },
+    { from: 'tasks', fromSide: 'right', fromAt: 0.28, to: 'checklist_items', toSide: 'left', toAt: 0.6, rule: 'cascade', step: 6 },
+    { from: 'tasks', fromSide: 'right', fromAt: 0.72, to: 'reminders', toSide: 'left', toAt: 0.5, rule: 'cascade', step: 7 },
+  ];
+  const ER_CAPTIONS = [
+    '001 users: ต้องสร้างก่อน เพราะ projects, tasks และ tags อ้างอิงตารางนี้',
+    '002 categories: ต้องรันก่อน 004 เพราะ tasks อ้างอิงตารางนี้',
+    '003 projects: FK ไป users แบบ NO ACTION',
+    '004 tasks: ตารางหลัก มี FK ไป users, categories และ projects',
+    '005 tags: ชื่อห้ามซ้ำต่อ user และ FK ไป users แบบ NO ACTION',
+    '006 task_tags: ตารางเชื่อม many-to-many ระหว่าง tasks กับ tags',
+    '007 checklist_items: ขั้นตอนย่อย ลบตาม task ด้วย CASCADE',
+    '008 reminders: แจ้งเตือนตามเวลา UTC ลบตาม task ด้วย CASCADE',
+    'ครบ 8 ตาราง ส่วน 009 เป็นข้อมูลตัวอย่างสำหรับ dev เท่านั้น',
+  ];
+
+  function mountEr(root             )       {
+    const svg = one               (root, '.er-lines');
+    const caption = one(root, '.caption');
+    const cards = all(root, '.er-card');
+    const byName = new Map(cards.map((card) => [card.dataset.table ?? '', card]));
+    const NS = 'http://www.w3.org/2000/svg';
+    const shapes = EDGES.map((edge) => {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('class', `er-line rule-${edge.rule}`);
+      path.setAttribute('pathLength', '1');
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('class', `er-dot rule-${edge.rule}`);
+      dot.setAttribute('r', '4');
+      svg.append(path, dot);
+      return { path, dot };
+    });
+    const START = 500;
+    const STEP = 1500;
+    const end = START + (ER_CAPTIONS.length - 1) * STEP;
+
+    const point = (card             , side      , at        )                   => {
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = card;
+      if (side === 'top') return [x + w * at, y];
+      if (side === 'bottom') return [x + w * at, y + h];
+      if (side === 'left') return [x, y + h * at];
+      return [x + w, y + h * at];
+    };
+
+    createPlayer(root, {
+      duration: end + STEP + 3400,
+      layout() {
+        EDGES.forEach((edge, i) => {
+          const a = byName.get(edge.from);
+          const b = byName.get(edge.to);
+          const shape = shapes[i];
+          if (!a || !b || !shape) return;
+          const [x1, y1] = point(a, edge.fromSide, edge.fromAt);
+          const [x2, y2] = point(b, edge.toSide, edge.toAt);
+          let d        ;
+          if (edge.around) {
+            d = `M${x1} ${y1} C${x1 - 30} ${y1} ${x2 - 30} ${y2} ${x2} ${y2}`;
+          } else if (edge.fromSide === 'bottom') {
+            const mid = (y1 + y2) / 2;
+            d = `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`;
+          } else {
+            const mid = (x1 + x2) / 2;
+            d = `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`;
+          }
+          shape.path.setAttribute('d', d);
+          shape.dot.setAttribute('cx', String(x2));
+          shape.dot.setAttribute('cy', String(y2));
+        });
+      },
+      render(t) {
+        const index = Math.floor((t - START) / STEP);
+        cards.forEach((card, i) => {
+          const p = seg(t, START + i * STEP, START + i * STEP + 500);
+          card.style.opacity = String(0.14 + 0.86 * p);
+          card.style.transform = `translateY(${(1 - p) * 10}px)`;
+          card.classList.toggle('active', i === index);
+        });
+        EDGES.forEach((edge, i) => {
+          const shape = shapes[i];
+          if (!shape) return;
+          const p = seg(t, START + edge.step * STEP + 350, START + edge.step * STEP + 1100);
+          shape.path.style.opacity = p > 0 ? '1' : '0';
+          shape.path.style.strokeDashoffset = String(1 - p);
+          shape.dot.style.opacity = p > 0.96 ? '1' : '0';
+        });
+        const legend = one(root, '.er-legend');
+        legend.style.opacity = String(seg(t, end - 300, end + 300));
+        caption.textContent = index < 0
+          ? 'npm run db:migrate รันไฟล์ตามลำดับ และรันซ้ำได้'
+          : (ER_CAPTIONS[Math.min(index, ER_CAPTIONS.length - 1)] ?? '');
+      },
+    });
+  }
+
+  /* ---------- Scene 2: what happens when the "1" side is deleted ---------- */
+
+  const RULES                 = [
+    {
+      id: 'set-null',
+      parent: 'categories · id 1',
+      parentNote: 'งาน',
+      sql: 'DELETE FROM dbo.categories WHERE id = 1;',
+      badge: 'ON DELETE SET NULL',
+      badgeClass: 'st-4',
+      blocked: false,
+      children: [
+        { label: 'task 2', effect: 'null', before: 'category_id = 1', after: 'category_id = NULL' },
+        { label: 'task 3', effect: 'null', before: 'category_id = 1', after: 'category_id = NULL' },
+        { label: 'task 4', effect: 'null', before: 'category_id = 1', after: 'category_id = NULL' },
+      ],
+      steps: [
+        'category นี้มี task ผูกอยู่ 3 รายการ',
+        'ลบ category แล้ว SQL Server ตั้ง category_id ของ task เป็น NULL',
+        'task ยังอยู่ครบ และการลบ project ก็ใช้กฎเดียวกันกับ project_id',
+      ],
+    },
+    {
+      id: 'cascade',
+      parent: 'tasks · id 1',
+      parentNote: 'task ที่จะลบ',
+      sql: 'DELETE FROM dbo.tasks WHERE id = 1;',
+      badge: 'ON DELETE CASCADE',
+      badgeClass: 'st-5',
+      blocked: false,
+      children: [
+        { label: 'checklist_items', effect: 'gone', before: 'task_id = 1', after: 'ถูกลบ' },
+        { label: 'reminders', effect: 'gone', before: 'task_id = 1', after: 'ถูกลบ' },
+        { label: 'task_tags', effect: 'gone', before: 'task_id = 1', after: 'ถูกลบ' },
+      ],
+      steps: [
+        'checklist, reminder และการผูก tag เป็นส่วนหนึ่งของ task',
+        'ลบ task แล้วแถวลูกทั้งหมดถูกลบตาม',
+        'ไม่เหลือแถวลูกที่อ้างอิง task ซึ่งไม่มีอยู่แล้ว',
+      ],
+    },
+    {
+      id: 'tag',
+      parent: 'tags · id 5',
+      parentNote: 'tag ที่จะลบ',
+      sql: 'DELETE FROM dbo.tags WHERE id = 5;',
+      badge: 'CASCADE เฉพาะการผูก',
+      badgeClass: 'st-5',
+      blocked: false,
+      children: [
+        { label: 'task_tags (1, 5)', effect: 'gone', before: 'tag_id = 5', after: 'ถูกลบ' },
+        { label: 'task_tags (2, 5)', effect: 'gone', before: 'tag_id = 5', after: 'ถูกลบ' },
+        { label: 'task 1', effect: 'stay', before: 'ยังอยู่', after: 'ยังอยู่' },
+        { label: 'task 2', effect: 'stay', before: 'ยังอยู่', after: 'ยังอยู่' },
+      ],
+      steps: [
+        'tag เชื่อมกับ task ผ่านตาราง task_tags',
+        'ลบ tag แล้วลบเฉพาะแถวที่ใช้ผูกใน task_tags',
+        'ตัว task ไม่หาย เพียงแต่ไม่มี tag นี้แล้ว',
+      ],
+    },
+    {
+      id: 'no-action',
+      parent: 'users · id 1',
+      parentNote: 'เจ้าของข้อมูล',
+      sql: 'DELETE FROM dbo.users WHERE id = 1;',
+      badge: 'NO ACTION: ถูกปฏิเสธ',
+      badgeClass: 'st-5',
+      blocked: true,
+      children: [
+        { label: 'projects', effect: 'blocked', before: 'user_id = 1', after: 'user_id = 1' },
+        { label: 'tasks', effect: 'blocked', before: 'user_id = 1', after: 'user_id = 1' },
+        { label: 'tags', effect: 'blocked', before: 'user_id = 1', after: 'user_id = 1' },
+      ],
+      steps: [
+        'user นี้ยังเป็นเจ้าของ project, task และ tag',
+        'SQL Server ปฏิเสธการลบ เพราะยังมีแถวลูกอ้างอิงอยู่',
+        'ใช้ soft delete แทนการลบ โดยตั้ง is_active = 0',
+      ],
+      fallback: 'UPDATE dbo.users SET is_active = 0 WHERE id = 1;',
+    },
+  ];
+
+  function mountRules(root             )       {
+    const parent = one(root, '.rel-parent');
+    const parentTitle = one(parent, 'b');
+    const parentNote = one(parent, 'span');
+    const link = one(root, '.rel-link');
+    const grid = one(root, '.rel-grid');
+    const sql = one(root, '.rel-sql');
+    const result = one(root, '.rel-result');
+    const caption = one(root, '.caption');
+    const tabs = all                   (root, '.tab');
+
+    const build = (s              )           => {
+      parentTitle.textContent = s.parent;
+      parentNote.textContent = s.parentNote;
+      sql.textContent = s.sql;
+      const badge = one(result, '.st');
+      badge.textContent = s.badge;
+      badge.className = `st ${s.badgeClass}`;
+      grid.replaceChildren(
+        ...s.children.map((child) => {
+          const card = document.createElement('div');
+          card.className = 'rel-child';
+          const title = document.createElement('b');
+          title.textContent = child.label;
+          const value = document.createElement('span');
+          value.className = 'rel-value';
+          const before = document.createElement('span');
+          before.className = 'old';
+          before.textContent = child.before;
+          const after = document.createElement('span');
+          after.className = 'new';
+          after.textContent = child.after;
+          value.append(before, after);
+          card.append(title, value);
+          return card;
+        }),
+      );
+      const cards = all(grid, '.rel-child');
+      const DELETE_AT = 1400;
+      const EFFECT_AT = 2500;
+      const STEP = 520;
+      const end = EFFECT_AT + s.children.length * STEP;
+      const FALLBACK_AT = end + 700;
+
+      return {
+        duration: (s.fallback ? FALLBACK_AT + 800 : end) + 4000,
+        render(t) {
+          const firing = t >= DELETE_AT;
+          const fade = seg(t, DELETE_AT, DELETE_AT + 700);
+          sql.classList.toggle('firing', firing);
+          sql.classList.toggle('rejected', s.blocked && firing);
+          if (s.blocked) {
+            const shake = t >= DELETE_AT && t < DELETE_AT + 600 ? Math.sin((t - DELETE_AT) / 28) * 5 : 0;
+            parent.style.transform = `translateX(${shake}px)`;
+            parent.style.opacity = '1';
+          } else {
+            parent.style.transform = `scale(${1 - fade * 0.05})`;
+            parent.style.opacity = String(1 - fade * 0.55);
+          }
+          parent.classList.toggle('deleted', !s.blocked && firing);
+          parent.classList.toggle('held', s.blocked && firing);
+          link.style.opacity = String(s.blocked ? 1 : 1 - seg(t, DELETE_AT + 300, DELETE_AT + 900));
+          cards.forEach((card, i) => {
+            const child = s.children[i];
+            if (!child) return;
+            const p = seg(t, EFFECT_AT + i * STEP, EFFECT_AT + i * STEP + 380);
+            one(card, '.old').style.opacity = String(1 - p);
+            one(card, '.new').style.opacity = String(p);
+            card.classList.toggle('is-gone', child.effect === 'gone' && p > 0.5);
+            card.classList.toggle('is-null', child.effect === 'null' && p > 0.5);
+            card.classList.toggle('is-stay', child.effect === 'stay' && p > 0.5);
+            card.classList.toggle('is-blocked', child.effect === 'blocked' && p > 0.5);
+            card.style.opacity = child.effect === 'gone' ? String(1 - p * 0.45) : '1';
+          });
+          result.style.opacity = String(seg(t, end - 200, end + 200));
+          if (s.fallback && t >= FALLBACK_AT) {
+            sql.textContent = s.fallback;
+            sql.classList.remove('rejected');
+            parentNote.textContent = 'is_active = 0';
+          } else {
+            sql.textContent = s.sql;
+            parentNote.textContent = s.parentNote;
+          }
+          caption.textContent = t < DELETE_AT ? s.steps[0] : t < (s.fallback ? FALLBACK_AT : end) ? s.steps[1] : s.steps[2];
+        },
+      };
+    };
+
+    const first = RULES[0];
+    if (!first) return;
+    const player = createPlayer(root, build(first));
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const scenario = RULES.find((s) => s.id === tab.dataset.id);
+        if (!scenario) return;
+        tabs.forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
+        player.replace(build(scenario));
+      });
+    });
+  }
+
+  /* ---------- Scene 3: filtered index keeps only the rows it needs ---------- */
+
+  function mountIndex(root             )       {
+    const stage = one(root, '.idx-stage');
+    const rows = all(root, '.idx-row');
+    const slots = all(root, '.idx-slot');
+    const chip = one(root, '.idx-chip');
+    const caption = one(root, '.caption');
+    const summary = one(root, '.idx-summary');
+    const START = 600;
+    const STEP = 1050;
+    const end = START + rows.length * STEP;
+    let from                          = [];
+    let to                                 = [];
+    const position = (el             )                   => {
+      const a = el.getBoundingClientRect();
+      const b = stage.getBoundingClientRect();
+      return [a.left - b.left, a.top - b.top];
+    };
+    const slotOf = (row             )                          =>
+      slots.find((slot) => slot.dataset.id === row.dataset.id);
+
+    createPlayer(root, {
+      duration: end + 4200,
+      layout() {
+        from = rows.map(position);
+        to = rows.map((row) => {
+          const slot = slotOf(row);
+          return slot ? position(slot) : null;
+        });
+      },
+      render(t) {
+        const index = Math.floor((t - START) / STEP);
+        rows.forEach((row, i) => {
+          const pass = row.dataset.pass === '1';
+          row.classList.toggle('active', i === index);
+          row.classList.toggle('pass', i <= index && pass);
+          row.classList.toggle('fail', i <= index && !pass);
+        });
+        slots.forEach((slot) => {
+          const i = rows.findIndex((row) => row.dataset.id === slot.dataset.id);
+          slot.style.opacity = String(seg(t, START + i * STEP + 750, START + i * STEP + 950));
+        });
+        summary.style.opacity = String(seg(t, end, end + 350));
+        const current = rows[index];
+        const target = to[index];
+        const source = from[index];
+        if (current && target && source) {
+          const p = seg(t, START + index * STEP + 220, START + index * STEP + 850);
+          chip.style.opacity = p > 0 && p < 1 ? '1' : '0';
+          chip.style.transform = `translate(${source[0] + (target[0] - source[0]) * p}px, ${source[1] + (target[1] - source[1]) * p}px)`;
+          chip.textContent = current.dataset.chip ?? '';
+        } else {
+          chip.style.opacity = '0';
+        }
+        caption.textContent = index < 0
+          ? 'filter ของ index: WHERE is_completed = 0 AND due_date IS NOT NULL'
+          : (current?.dataset.note ?? 'index เก็บเพียงแถวที่ต้องใช้และเรียงตาม due_date จึงหา task ใกล้ครบกำหนดได้เร็ว');
+      },
+    });
+  }
+
+  /* ---------- Scene 4: N prefix keeps Thai text ---------- */
+
+  function mountPrefix(root             )       {
+    const good = one(root, '.lane-good .lane-out');
+    const bad = one(root, '.lane-bad .lane-out');
+    const goodTag = one(root, '.lane-good .st');
+    const badTag = one(root, '.lane-bad .st');
+    const goodLane = one(root, '.lane-good');
+    const badLane = one(root, '.lane-bad');
+    const caption = one(root, '.caption');
+    const TEXT = 'เขียนรายงานประจำสัปดาห์';
+    const graphemes = Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(TEXT), (s) => s.segment);
+    const LANE_A = 500;
+    const LANE_B = 3200;
+    const TYPE = 1500;
+    const end = LANE_B + TYPE + 600;
+    createPlayer(root, {
+      duration: end + 3600,
+      render(t) {
+        const a = clamp((t - LANE_A) / TYPE);
+        const b = clamp((t - LANE_B) / TYPE);
+        good.textContent = graphemes.slice(0, Math.round(a * graphemes.length)).join('');
+        bad.textContent = '???'.slice(0, Math.ceil(b * 3));
+        goodTag.style.opacity = String(seg(t, LANE_A + TYPE, LANE_A + TYPE + 300));
+        badTag.style.opacity = String(seg(t, LANE_B + TYPE, LANE_B + TYPE + 300));
+        goodLane.classList.toggle('active', t >= LANE_A && t < LANE_B);
+        badLane.classList.toggle('active', t >= LANE_B && t < end);
+        caption.textContent =
+          t < LANE_B ? "N'...' ส่งข้อความเป็น Unicode เข้าคอลัมน์ NVARCHAR ภาษาไทยจึงครบ"
+          : t < end ? "ถ้าไม่ใส่ N ข้อความภาษาไทยจะถูกบันทึกเป็น ???"
+          : "ต้องใส่ prefix N'...' ทุกครั้งที่เขียน SQL ซึ่งมีข้อความภาษาไทย";
+      },
+    });
+  }
+
+  /* ---------- Scene 5: what is left for user_id ---------- */
+
+  function mountOwner(root             )       {
+    const steps = all(root, '.own-step');
+    const cells = all(root, '.own-cell');
+    const type = one(root, '.own-type');
+    const query = one(root, '.own-query');
+    const denied = one(root, '.own-denied');
+    const caption = one(root, '.caption');
+    const START = 500;
+    const STEP = 2100;
+    const CAPTIONS = [
+      'วันนี้ user_id ยังเป็น NULL ได้ เพราะ API ยังไม่มี login',
+      'Backfill: กำหนดเจ้าของให้ task เดิมทุกแถวก่อน',
+      'เมื่อทุกแถวมีค่าแล้ว จึงเปลี่ยนคอลัมน์เป็น NOT NULL',
+      'เพิ่ม user_id ให้ categories และเปลี่ยน UNIQUE เป็น (user_id, name)',
+      'API อ่าน user_id จาก token และกรองทุก query ส่วน task ของคนอื่นตอบ 404',
+    ];
+    const end = START + (CAPTIONS.length - 1) * STEP;
+    createPlayer(root, {
+      duration: end + STEP + 3400,
+      render(t) {
+        const index = Math.floor((t - START) / STEP);
+        steps.forEach((step, i) => {
+          step.classList.toggle('active', i + 1 === index);
+          step.classList.toggle('done', i + 1 < index);
+        });
+        cells.forEach((cell, i) => {
+          const p = seg(t, START + STEP + i * 380, START + STEP + i * 380 + 300);
+          one(cell, '.old').style.opacity = String(1 - p);
+          one(cell, '.new').style.opacity = String(p);
+        });
+        const notNull = t >= START + 2 * STEP + 300;
+        type.textContent = notNull ? 'INT NOT NULL' : 'INT NULL';
+        type.classList.toggle('locked', notNull);
+        query.style.opacity = String(seg(t, START + 4 * STEP, START + 4 * STEP + 400));
+        denied.style.opacity = String(seg(t, START + 4 * STEP + 700, START + 4 * STEP + 1100));
+        caption.textContent = CAPTIONS[clamp(index, 0, CAPTIONS.length - 1)] ?? '';
+      },
+    });
+  }
+
+  /* ---------- Page ---------- */
+
+  const mounts                                              = {
+    er: mountEr,
+    rules: mountRules,
+    index: mountIndex,
+    prefix: mountPrefix,
+    owner: mountOwner,
+  };
+  all(document, '[data-scene]').forEach((root) => mounts[root.dataset.scene ?? '']?.(root));
+
+  const links = all                   (document, '.toc a');
+  const spy = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      links.forEach((link) => {
+        const active = link.getAttribute('href') === `#${entry.target.id}`;
+        link.classList.toggle('current', active);
+        if (active) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+    }
+  }, { rootMargin: '-10% 0px -75% 0px' });
+  all(document, 'main h2[id], main h3[id]').forEach((heading) => spy.observe(heading));
+})();
+
+</script>
+</body>
+</html>
