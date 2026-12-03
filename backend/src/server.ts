@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { createPoolProvider, loadDbConfig } from './config/db.ts';
 import { readPort } from './config/port.ts';
+import { parseCorsOrigins } from './middlewares/cors.middleware.ts';
 import { createDbPing } from './routes/testdb.routes.ts';
 import { createMssqlCategoryRepository } from './repositories/category.repository.ts';
 import { createMssqlTaskRepository } from './repositories/task.repository.ts';
@@ -19,6 +20,7 @@ const app = createApp({
   categoryService,
   dbPing: createDbPing(getPool),
   log: console.log,
+  corsOrigins: parseCorsOrigins(),
 });
 
 const server = app.listen(port, (error?: Error) => {

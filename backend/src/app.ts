@@ -2,6 +2,7 @@ import express from 'express';
 import type { Express } from 'express';
 import { createCategoryController } from './controllers/category.controller.ts';
 import { createTaskController } from './controllers/task.controller.ts';
+import { cors } from './middlewares/cors.middleware.ts';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware.ts';
 import { requestLogger } from './middlewares/logger.middleware.ts';
 import type { LogFn } from './middlewares/logger.middleware.ts';
@@ -20,6 +21,8 @@ export interface AppDependencies {
   dbPing?: DbPing;
   /** Optional request logger output; omitted in tests to keep output quiet */
   log?: LogFn;
+  /** Exact origins allowed to call the API cross-origin (empty = same-origin only) */
+  corsOrigins?: string[];
 }
 
 /**
@@ -35,6 +38,7 @@ export function createApp(deps: AppDependencies): Express {
 
   // 1) Middlewares that run for every request
   if (deps.log) app.use(requestLogger(deps.log));
+  if (deps.corsOrigins?.length) app.use(cors(deps.corsOrigins));
   app.use(express.json({ limit: '100kb' }));
 
   // 2) Operational endpoints (outside /api, not part of the API contract)
